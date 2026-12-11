@@ -222,6 +222,12 @@ public final class Npc {
     public void setSkin(String value, String signature) {
         this.skinValue = value;
         this.skinSignature = signature;
+        if (handle != null) {
+            handle.getProfile().getProperties().removeAll("textures");
+            if (value != null && !value.isEmpty()) {
+                handle.getProfile().getProperties().put("textures", new Property("textures", value, signature));
+            }
+        }
     }
 
     public String getSkinSignature() {

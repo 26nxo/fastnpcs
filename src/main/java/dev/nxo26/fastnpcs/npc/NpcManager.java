@@ -213,7 +213,26 @@ public final class NpcManager {
     public void show(Player viewer, Npc npc) {
         npc.spawn(viewer);
         if (plugin.getConfig().getBoolean("npc.player.remove-from-list", true)) {
-            Bukkit.getScheduler().runTask(plugin, () -> npc.removeFromTab(viewer));
+            Bukkit.getScheduler().runTaskLater(plugin, () -> npc.removeFromTab(viewer), tabRemoveDelay());
+        }
+    }
+
+    private long tabRemoveDelay() {
+        String raw = plugin.getConfig().getString("npc.tablist.remove-packet-delay", "1t");
+        if (raw == null || raw.isEmpty()) {
+            return 1L;
+        }
+        raw = raw.trim().toLowerCase(Locale.ROOT);
+        try {
+            if (raw.endsWith("s")) {
+                return Math.max(1L, (long) (Double.parseDouble(raw.substring(0, raw.length() - 1)) * 20));
+            }
+            if (raw.endsWith("t")) {
+                return Math.max(1L, Long.parseLong(raw.substring(0, raw.length() - 1)));
+            }
+            return Math.max(1L, Long.parseLong(raw));
+        } catch (NumberFormatException exception) {
+            return 1L;
         }
     }
 
