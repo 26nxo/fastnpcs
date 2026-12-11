@@ -4,6 +4,7 @@ import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import dev.nxo26.fastnpcs.utils.Messages;
 import net.minecraft.server.v1_8_R3.ChatComponentText;
+import net.minecraft.server.v1_8_R3.DataWatcher;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.MinecraftServer;
 import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
@@ -84,7 +85,6 @@ public final class Npc {
         }
         this.handle = new EntityPlayer(MinecraftServer.getServer(), world, profile, new PlayerInteractManager(world));
         this.handle.setPositionRotation(location.getX(), location.getY(), location.getZ(), bodyYaw, location.getPitch());
-        this.handle.getDataWatcher().watch(10, (byte) 0x7F);
     }
 
     public void spawn(Player viewer) {
@@ -94,11 +94,17 @@ public final class Npc {
         PlayerConnection connection = connection(viewer);
         connection.sendPacket(new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, handle));
         connection.sendPacket(new PacketPlayOutNamedEntitySpawn(handle));
-        connection.sendPacket(new PacketPlayOutEntityMetadata(handle.getId(), handle.getDataWatcher(), true));
+        connection.sendPacket(skinLayersPacket());
         connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, angle(bodyYaw)));
         if (!nameplateVisible) {
             connection.sendPacket(teamPacket(0));
         }
+    }
+
+    private PacketPlayOutEntityMetadata skinLayersPacket() {
+        DataWatcher watcher = new DataWatcher(null);
+        watcher.a(10, (byte) 0x7F);
+        return new PacketPlayOutEntityMetadata(handle.getId(), watcher, true);
     }
 
     public void removeFromTab(Player viewer) {
