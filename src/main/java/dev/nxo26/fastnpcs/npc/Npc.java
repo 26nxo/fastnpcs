@@ -10,6 +10,7 @@ import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntity;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityDestroy;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityHeadRotation;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityMetadata;
 import net.minecraft.server.v1_8_R3.PacketPlayOutNamedEntitySpawn;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
 import net.minecraft.server.v1_8_R3.PacketPlayOutScoreboardTeam;
@@ -83,6 +84,7 @@ public final class Npc {
         }
         this.handle = new EntityPlayer(MinecraftServer.getServer(), world, profile, new PlayerInteractManager(world));
         this.handle.setPositionRotation(location.getX(), location.getY(), location.getZ(), bodyYaw, location.getPitch());
+        this.handle.getDataWatcher().watch(10, (byte) 0x7F);
     }
 
     public void spawn(Player viewer) {
@@ -92,6 +94,7 @@ public final class Npc {
         PlayerConnection connection = connection(viewer);
         connection.sendPacket(new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, handle));
         connection.sendPacket(new PacketPlayOutNamedEntitySpawn(handle));
+        connection.sendPacket(new PacketPlayOutEntityMetadata(handle.getId(), handle.getDataWatcher(), true));
         connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, angle(bodyYaw)));
         if (!nameplateVisible) {
             connection.sendPacket(teamPacket(0));
