@@ -2,6 +2,7 @@ package dev.nxo26.fastnpcs.npc;
 
 import dev.nxo26.fastnpcs.FastNPCS;
 import dev.nxo26.fastnpcs.utils.Skin;
+import dev.nxo26.fastnpcs.utils.SkinFetcher;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -244,6 +245,9 @@ public final class NpcManager {
     }
 
     private void handleClick(Player player, Npc npc, String click) {
+        if (npc.getCommands().isEmpty()) {
+            return;
+        }
         String type = npc.getClickType();
         if (type != null && !type.equalsIgnoreCase("both") && !type.equalsIgnoreCase(click)) {
             return;
@@ -285,9 +289,56 @@ public final class NpcManager {
         if (npc.getCost() > 0) {
             plugin.economy().withdraw(player, npc.getCost());
         }
-        npc.applyCooldown(uuid);
-        if (executed && plugin.getConfig().getBoolean("commands.execute-command-message", false)) {
-            plugin.messages().send(player, "npc.executed");
+        if (executed) {
+            npc.applyCooldown(uuid);
+            if (plugin.getConfig().getBoolean("commands.execute-command-message", false)) {
+                plugin.messages().send(player, "npc.executed");
+            }
+        }
+    }
+
+    public void refreshSkins() {
+        if (!plugin.getConfig().getBoolean("npc.skins.use-latest", true)) {
+            return;
+        }
+        final List<Npc> targets = new ArrayList<>(npcs.values());
+        if (targets.isEmpty()) {
+            return;
+        }
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            Map<Npc, Skin> fetched = new LinkedHashMap<>();
+            for (Npc npc : targets) {
+                String skinName = npc.getSkinUuidName() != null && !npc.getSkinUuidName().isEmpty()
+                        ? npc.getSkinUuidName() : npc.getName();
+                Skin skin = SkinFetcher.fetch(skinName);
+                if (skin != null) {
+                    fetched.put(npc, skin);
+                }
+                try {
+                    Thread.sleep(300L);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+            if (fetched.isEmpty()) {
+                return;
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                for (Map.Entry<Npc, Skin> entry : fetched.entrySet()) {
+                    Npc npc = entry.getKey();
+                    npc.setSkin(entry.getValue().value(), entry.getValue().signature());
+                    respawn(npc);
+                }
+                save();
+            });
+        });
+    }
+
+    public void respawn(Npc npc) {
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            npc.destroy(player);
+            show(player, npc);
         }
     }
 

@@ -36,6 +36,7 @@ public final class FastNPCS extends JavaPlugin {
             npcManager.showAll(player);
         }
         this.updateTask = Bukkit.getScheduler().runTaskTimer(this, () -> npcManager.tick(), 20L, 5L);
+        npcManager.refreshSkins();
     }
 
     @Override

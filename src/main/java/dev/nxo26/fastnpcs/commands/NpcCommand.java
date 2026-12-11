@@ -26,7 +26,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBCOMMANDS = Arrays.asList(
             "create", "remove", "list", "info", "set", "command", "select", "import", "reload");
     private static final List<String> SET_KEYS = Arrays.asList(
-            "nameplate-visible", "click-type", "cooldown", "permission", "cost",
+            "skin", "nameplate-visible", "click-type", "cooldown", "permission", "cost",
             "look-close", "look-close-range", "realistic-looking",
             "talk-close", "talk-close-range", "random-talker", "random-talk-delay",
             "hologram", "hologram-line-height");
@@ -71,6 +71,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             case "reload":
                 plugin.reloadConfig();
                 messages.reload();
+                plugin.npcs().refreshSkins();
                 messages.send(sender, "npc.reloaded");
                 return true;
             default:
@@ -187,6 +188,24 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         String key = args[2].toLowerCase();
         String value = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
+        if (key.equals("skin")) {
+            messages.send(sender, "npc.skin-fetching", "%name%", value);
+            Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+                Skin skin = SkinFetcher.fetch(value);
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (skin == null) {
+                        messages.send(sender, "npc.skin-failed", "%name%", value);
+                        return;
+                    }
+                    npc.setSkin(skin.value(), skin.signature());
+                    npc.setSkinUuidName(value);
+                    plugin.npcs().save();
+                    plugin.npcs().respawn(npc);
+                    messages.send(sender, "npc.set.done", "%key%", "skin", "%value%", value);
+                });
+            });
+            return true;
+        }
         switch (key) {
             case "nameplate-visible":
                 npc.setNameplateVisible(Boolean.parseBoolean(value));
