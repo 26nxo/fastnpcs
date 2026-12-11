@@ -1,0 +1,14 @@
+name: FastNPCS
+version: 1.0.0
+main: dev.nxo26.fastnpcs.FastNPCS
+author: 26nxo
+description: lightweight packet based npc plugin.
+commands:
+  fastnpcs:
+    description: main command
+    aliases: [fnpc, npc]
+    usage: /fastnpcs help
+permissions:
+  fastnpcs.admin:
+    description: access to every npc command
+    default: op
