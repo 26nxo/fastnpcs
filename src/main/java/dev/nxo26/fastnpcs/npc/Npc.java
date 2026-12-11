@@ -3,50 +3,86 @@ package dev.nxo26.fastnpcs.npc;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import dev.nxo26.fastnpcs.utils.Messages;
+import net.minecraft.server.v1_8_R3.ChatComponentText;
 import net.minecraft.server.v1_8_R3.EntityPlayer;
 import net.minecraft.server.v1_8_R3.MinecraftServer;
+import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntity;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityDestroy;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityHeadRotation;
 import net.minecraft.server.v1_8_R3.PacketPlayOutNamedEntitySpawn;
 import net.minecraft.server.v1_8_R3.PacketPlayOutPlayerInfo;
+import net.minecraft.server.v1_8_R3.PacketPlayOutScoreboardTeam;
 import net.minecraft.server.v1_8_R3.PlayerConnection;
 import net.minecraft.server.v1_8_R3.PlayerInteractManager;
+import net.minecraft.server.v1_8_R3.Scoreboard;
+import net.minecraft.server.v1_8_R3.ScoreboardTeam;
+import net.minecraft.server.v1_8_R3.ScoreboardTeamBase;
 import net.minecraft.server.v1_8_R3.WorldServer;
-import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.v1_8_R3.CraftWorld;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public final class Npc {
 
-    private final String name;
+    private final int id;
+    private String name;
+    private UUID uuid;
     private Location location;
-    private String action;
+    private float bodyYaw;
+
     private String skinValue;
     private String skinSignature;
+    private String skinUuid;
+    private String skinUuidName;
 
+    private boolean nameplateVisible;
+    private boolean lookCloseEnabled;
+    private double lookCloseRange;
+    private boolean lookCloseRealistic;
+    private boolean talkCloseEnabled;
+    private double talkCloseRange;
+    private boolean randomTalker;
+    private int randomTalkDelay;
+    private final List<String> texts = new ArrayList<>();
+    private boolean hologramEnabled;
+    private double hologramLineHeight;
+    private String clickType;
+    private int cooldown;
+    private String permission;
+    private double cost;
+    private final List<NpcCommandEntry> commands = new ArrayList<>();
+
+    private final Map<UUID, Long> clickCooldowns = new HashMap<>();
     private EntityPlayer handle;
+    private ArmorStand hologram;
+    private float lastYaw = Float.NaN;
+    private float lastPitch = Float.NaN;
+    private int talkTicks;
 
-    public Npc(String name, Location location, String action, String skinValue, String skinSignature) {
+    public Npc(int id, String name) {
+        this.id = id;
         this.name = name;
-        this.location = location;
-        this.action = action;
-        this.skinValue = skinValue;
-        this.skinSignature = skinSignature;
+        this.uuid = UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
     }
 
     public void create() {
         WorldServer world = ((CraftWorld) location.getWorld()).getHandle();
-        GameProfile profile = new GameProfile(offlineId(name), name);
+        GameProfile profile = new GameProfile(uuid, name);
         if (skinValue != null && !skinValue.isEmpty()) {
             profile.getProperties().put("textures", new Property("textures", skinValue, skinSignature));
         }
         this.handle = new EntityPlayer(MinecraftServer.getServer(), world, profile, new PlayerInteractManager(world));
-        this.handle.setPositionRotation(location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
+        this.handle.setPositionRotation(location.getX(), location.getY(), location.getZ(), bodyYaw, location.getPitch());
     }
 
     public void spawn(Player viewer) {
@@ -56,7 +92,10 @@ public final class Npc {
         PlayerConnection connection = connection(viewer);
         connection.sendPacket(new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, handle));
         connection.sendPacket(new PacketPlayOutNamedEntitySpawn(handle));
-        connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, angle(location.getYaw())));
+        connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, angle(bodyYaw)));
+        if (!nameplateVisible) {
+            connection.sendPacket(teamPacket(0));
+        }
     }
 
     public void removeFromTab(Player viewer) {
@@ -70,50 +109,66 @@ public final class Npc {
         if (handle == null) {
             return;
         }
-        connection(viewer).sendPacket(new PacketPlayOutEntityDestroy(handle.getId()));
+        PlayerConnection connection = connection(viewer);
+        connection.sendPacket(new PacketPlayOutEntityDestroy(handle.getId()));
+        if (!nameplateVisible) {
+            connection.sendPacket(teamPacket(1));
+        }
     }
 
-    public void execute(Player player) {
-        if (action == null || action.isEmpty()) {
+    public void updateRotation(float yaw, float pitch) {
+        if (handle == null) {
             return;
         }
-        if (action.startsWith("/")) {
-            Bukkit.dispatchCommand(player, action.substring(1));
-        } else {
-            player.sendMessage(Messages.color(action));
+        if (!Float.isNaN(lastYaw) && Math.abs(lastYaw - yaw) < 1.0F && Math.abs(lastPitch - pitch) < 1.0F) {
+            return;
+        }
+        this.lastYaw = yaw;
+        this.lastPitch = pitch;
+        byte yawByte = angle(yaw);
+        byte pitchByte = angle(pitch);
+        for (Player viewer : location.getWorld().getPlayers()) {
+            PlayerConnection connection = connection(viewer);
+            connection.sendPacket(new PacketPlayOutEntity.PacketPlayOutEntityLook(handle.getId(), yawByte, pitchByte, true));
+            connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, yawByte));
         }
     }
 
-    public int getEntityId() {
-        return handle == null ? -1 : handle.getId();
+    public void talk(Player viewer, String text) {
+        if (handle == null) {
+            return;
+        }
+        connection(viewer).sendPacket(new PacketPlayOutChat(new ChatComponentText(text), (byte) 0));
     }
 
-    public String getName() {
-        return name;
+    public void spawnHologram() {
+        if (!hologramEnabled || hologram != null) {
+            return;
+        }
+        Location base = location.clone().add(0.0, hologramLineHeight, 0.0);
+        this.hologram = location.getWorld().spawn(base, ArmorStand.class);
+        hologram.setVisible(false);
+        hologram.setSmall(true);
+        hologram.setMarker(true);
+        hologram.setGravity(false);
+        hologram.setBasePlate(false);
+        hologram.setArms(false);
+        hologram.setCustomName(Messages.color(name));
+        hologram.setCustomNameVisible(true);
     }
 
-    public Location getLocation() {
-        return location;
+    public void removeHologram() {
+        if (hologram != null) {
+            hologram.remove();
+            this.hologram = null;
+        }
     }
 
-    public void setLocation(Location location) {
-        this.location = location;
-    }
-
-    public String getAction() {
-        return action;
-    }
-
-    public void setAction(String action) {
-        this.action = action;
-    }
-
-    public String getSkinValue() {
-        return skinValue;
-    }
-
-    public String getSkinSignature() {
-        return skinSignature;
+    private PacketPlayOutScoreboardTeam teamPacket(int mode) {
+        ScoreboardTeam team = new ScoreboardTeam(new Scoreboard(), "fnpc_" + id);
+        team.setNameTagVisibility(ScoreboardTeamBase.EnumNameTagVisibility.NEVER);
+        team.getPlayerNameSet().add(name);
+        return new PacketPlayOutScoreboardTeam(team, mode);
     }
 
     private static PlayerConnection connection(Player viewer) {
@@ -124,7 +179,210 @@ public final class Npc {
         return (byte) ((int) (yaw * 256.0F / 360.0F));
     }
 
-    private static UUID offlineId(String name) {
-        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    public int getId() {
+        return id;
+    }
+
+    public int getEntityId() {
+        return handle == null ? -1 : handle.getId();
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public UUID getUuid() {
+        return uuid;
+    }
+
+    public void setUuid(UUID uuid) {
+        this.uuid = uuid;
+    }
+
+    public Location getLocation() {
+        return location;
+    }
+
+    public void setLocation(Location location) {
+        this.location = location;
+    }
+
+    public float getBodyYaw() {
+        return bodyYaw;
+    }
+
+    public void setBodyYaw(float bodyYaw) {
+        this.bodyYaw = bodyYaw;
+    }
+
+    public String getSkinValue() {
+        return skinValue;
+    }
+
+    public void setSkin(String value, String signature) {
+        this.skinValue = value;
+        this.skinSignature = signature;
+    }
+
+    public String getSkinSignature() {
+        return skinSignature;
+    }
+
+    public String getSkinUuid() {
+        return skinUuid;
+    }
+
+    public void setSkinUuid(String skinUuid) {
+        this.skinUuid = skinUuid;
+    }
+
+    public String getSkinUuidName() {
+        return skinUuidName;
+    }
+
+    public void setSkinUuidName(String skinUuidName) {
+        this.skinUuidName = skinUuidName;
+    }
+
+    public boolean isNameplateVisible() {
+        return nameplateVisible;
+    }
+
+    public void setNameplateVisible(boolean nameplateVisible) {
+        this.nameplateVisible = nameplateVisible;
+    }
+
+    public boolean isLookCloseEnabled() {
+        return lookCloseEnabled;
+    }
+
+    public void setLookCloseEnabled(boolean lookCloseEnabled) {
+        this.lookCloseEnabled = lookCloseEnabled;
+    }
+
+    public double getLookCloseRange() {
+        return lookCloseRange;
+    }
+
+    public void setLookCloseRange(double lookCloseRange) {
+        this.lookCloseRange = lookCloseRange;
+    }
+
+    public boolean isLookCloseRealistic() {
+        return lookCloseRealistic;
+    }
+
+    public void setLookCloseRealistic(boolean lookCloseRealistic) {
+        this.lookCloseRealistic = lookCloseRealistic;
+    }
+
+    public boolean isTalkCloseEnabled() {
+        return talkCloseEnabled;
+    }
+
+    public void setTalkCloseEnabled(boolean talkCloseEnabled) {
+        this.talkCloseEnabled = talkCloseEnabled;
+    }
+
+    public double getTalkCloseRange() {
+        return talkCloseRange;
+    }
+
+    public void setTalkCloseRange(double talkCloseRange) {
+        this.talkCloseRange = talkCloseRange;
+    }
+
+    public boolean isRandomTalker() {
+        return randomTalker;
+    }
+
+    public void setRandomTalker(boolean randomTalker) {
+        this.randomTalker = randomTalker;
+    }
+
+    public int getRandomTalkDelay() {
+        return randomTalkDelay;
+    }
+
+    public void setRandomTalkDelay(int randomTalkDelay) {
+        this.randomTalkDelay = randomTalkDelay;
+    }
+
+    public List<String> getTexts() {
+        return texts;
+    }
+
+    public boolean isHologramEnabled() {
+        return hologramEnabled;
+    }
+
+    public void setHologramEnabled(boolean hologramEnabled) {
+        this.hologramEnabled = hologramEnabled;
+    }
+
+    public double getHologramLineHeight() {
+        return hologramLineHeight;
+    }
+
+    public void setHologramLineHeight(double hologramLineHeight) {
+        this.hologramLineHeight = hologramLineHeight;
+    }
+
+    public String getClickType() {
+        return clickType;
+    }
+
+    public void setClickType(String clickType) {
+        this.clickType = clickType;
+    }
+
+    public int getCooldown() {
+        return cooldown;
+    }
+
+    public void setCooldown(int cooldown) {
+        this.cooldown = cooldown;
+    }
+
+    public String getPermission() {
+        return permission;
+    }
+
+    public void setPermission(String permission) {
+        this.permission = permission;
+    }
+
+    public double getCost() {
+        return cost;
+    }
+
+    public void setCost(double cost) {
+        this.cost = cost;
+    }
+
+    public List<NpcCommandEntry> getCommands() {
+        return commands;
+    }
+
+    public int getTalkTicks() {
+        return talkTicks;
+    }
+
+    public void setTalkTicks(int talkTicks) {
+        this.talkTicks = talkTicks;
+    }
+
+    public boolean hasCooldown(UUID uuid) {
+        if (cooldown <= 0) {
+            return false;
+        }
+        Long last = clickCooldowns.get(uuid);
+        return last != null && System.currentTimeMillis() - last < cooldown * 1000L;
+    }
+
+    public void applyCooldown(UUID uuid) {
+        if (cooldown > 0) {
+            clickCooldowns.put(uuid, System.currentTimeMillis());
+        }
     }
 }

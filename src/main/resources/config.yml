@@ -1,0 +1,70 @@
+general:
+  debug-mode: false
+  check-minecraft-version: true
+
+npc:
+  always-use-name-holograms: false
+  default:
+    nameplate-visible: false
+    click-type: both
+    cooldown: 20
+    permission: ''
+    cost: 0.0
+    look-close:
+      enabled: false
+      range: 5.0
+      realistic-looking: false
+    talk-close:
+      enabled: false
+      range: 5.0
+    random-talker: false
+    random-talk-delay: 30
+    hologram:
+      enabled: false
+      line-height: 0.4
+    text:
+      - "hi, i'm <npc>!"
+  chat:
+    range: 5.0
+    format:
+      no-targets: '[<npc>]: <text>'
+      to-target: '<npc>: <text>'
+  hologram:
+    default-line-height: 0.4
+    update-rate: 1s
+  skins:
+    use-latest: true
+    view-distance: 100.0
+  tablist:
+    disable: true
+    remove-packet-delay: 1t
+  selection:
+    item: stick
+    message: '&aselected npc &f<npc> &7(id &f<id>&7).'
+    quick-select: false
+  limits:
+    default-limit: 10
+  scoreboard-teams:
+    enable: true
+  player:
+    remove-from-list: true
+
+commands:
+  global-cooldown: 0
+  execute-command-message: false
+  cooldown-message: true
+  bungeecord: false
+  error-messages:
+    no-permission: "&cyou don't have permission to do that."
+    on-cooldown: "&cplease wait &f{0}s&c."
+    not-enough-money: "&cyou need at least &f${0}&c."
+
+economy:
+  npc:
+    cost: 0.0
+
+storage:
+  save-task:
+    delay: 1hr
+  file: npcs.yml
+  type: yaml

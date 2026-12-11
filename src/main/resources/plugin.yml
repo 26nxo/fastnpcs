@@ -3,6 +3,7 @@ version: 1.0.0
 main: dev.nxo26.fastnpcs.FastNPCS
 author: 26nxo
 description: lightweight packet based npc plugin.
+softdepend: [Vault]
 commands:
   fastnpcs:
     description: main command

@@ -2,24 +2,37 @@ package dev.nxo26.fastnpcs.commands;
 
 import dev.nxo26.fastnpcs.FastNPCS;
 import dev.nxo26.fastnpcs.npc.Npc;
+import dev.nxo26.fastnpcs.npc.NpcCommandEntry;
 import dev.nxo26.fastnpcs.utils.Messages;
 import dev.nxo26.fastnpcs.utils.Skin;
 import dev.nxo26.fastnpcs.utils.SkinFetcher;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 public final class NpcCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBCOMMANDS = Arrays.asList("create", "remove", "action", "list", "reload");
+    private static final List<String> SUBCOMMANDS = Arrays.asList(
+            "create", "remove", "list", "info", "set", "command", "select", "import", "reload");
+    private static final List<String> SET_KEYS = Arrays.asList(
+            "nameplate-visible", "click-type", "cooldown", "permission", "cost",
+            "look-close", "look-close-range", "realistic-looking",
+            "talk-close", "talk-close-range", "random-talker", "random-talk-delay",
+            "hologram", "hologram-line-height");
+    private static final List<String> COMMAND_ACTIONS = Arrays.asList("add", "remove", "list");
+    private static final List<String> COMMAND_TYPES = Arrays.asList("player", "console", "bungee");
+    private static final List<String> CLICK_TYPES = Arrays.asList("left", "right", "both");
 
     private final FastNPCS plugin;
 
@@ -31,11 +44,11 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         Messages messages = plugin.messages();
         if (!sender.hasPermission("fastnpcs.admin")) {
-            messages.send(sender, "no-permission");
+            messages.send(sender, "general.no-permission");
             return true;
         }
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
-            messages.send(sender, "usage");
+            messages.send(sender, "general.usage");
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -43,16 +56,25 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 return create(sender, args);
             case "remove":
                 return remove(sender, args);
-            case "action":
-                return action(sender, args);
             case "list":
                 return list(sender);
+            case "info":
+                return info(sender, args);
+            case "set":
+                return set(sender, args);
+            case "command":
+                return command(sender, args);
+            case "select":
+                return select(sender);
+            case "import":
+                return importCitizens(sender, args);
             case "reload":
+                plugin.reloadConfig();
                 messages.reload();
-                messages.send(sender, "reloaded");
+                messages.send(sender, "npc.reloaded");
                 return true;
             default:
-                messages.send(sender, "unknown-subcommand");
+                messages.send(sender, "general.unknown-subcommand");
                 return true;
         }
     }
@@ -60,31 +82,32 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean create(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (!(sender instanceof Player)) {
-            messages.send(sender, "player-only");
+            messages.send(sender, "general.player-only");
             return true;
         }
         if (args.length < 2) {
-            messages.send(sender, "usage");
+            messages.send(sender, "general.usage");
             return true;
         }
         Player player = (Player) sender;
         String name = args[1];
         if (plugin.npcs().get(name) != null) {
-            messages.send(sender, "npc-exists", "%name%", name);
+            messages.send(sender, "npc.exists", "%name%", name);
             return true;
         }
         String skinName = args.length >= 3 ? args[2] : name;
         Location location = player.getLocation();
+        messages.send(sender, "npc.skin-fetching", "%name%", skinName);
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             Skin skin = SkinFetcher.fetch(skinName);
             Bukkit.getScheduler().runTask(plugin, () -> {
                 if (plugin.npcs().get(name) != null) {
                     return;
                 }
-                plugin.npcs().create(name, location, "", skin);
-                messages.send(sender, "npc-created", "%name%", name);
+                plugin.npcs().create(name, location, skin);
+                messages.send(sender, "npc.created", "%name%", name);
                 if (skin == null) {
-                    messages.send(sender, "skin-fetch-failed", "%name%", skinName);
+                    messages.send(sender, "npc.skin-failed", "%name%", skinName);
                 }
             });
         });
@@ -94,44 +117,26 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean remove(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 2) {
-            messages.send(sender, "usage");
+            messages.send(sender, "general.usage");
             return true;
         }
         if (!plugin.npcs().remove(args[1])) {
-            messages.send(sender, "npc-not-found", "%name%", args[1]);
+            messages.send(sender, "npc.not-found", "%name%", args[1]);
             return true;
         }
-        messages.send(sender, "npc-removed", "%name%", args[1]);
-        return true;
-    }
-
-    private boolean action(CommandSender sender, String[] args) {
-        Messages messages = plugin.messages();
-        if (args.length < 3) {
-            messages.send(sender, "usage");
-            return true;
-        }
-        Npc npc = plugin.npcs().get(args[1]);
-        if (npc == null) {
-            messages.send(sender, "npc-not-found", "%name%", args[1]);
-            return true;
-        }
-        String action = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-        npc.setAction(action);
-        plugin.npcs().save();
-        messages.send(sender, "action-set", "%name%", npc.getName(), "%action%", action);
+        messages.send(sender, "npc.removed", "%name%", args[1]);
         return true;
     }
 
     private boolean list(CommandSender sender) {
         Messages messages = plugin.messages();
-        sender.sendMessage(messages.raw("npc-list-header"));
+        sender.sendMessage(messages.raw("npc.list.header"));
         if (plugin.npcs().all().isEmpty()) {
-            sender.sendMessage(messages.raw("npc-list-empty"));
+            sender.sendMessage(messages.raw("npc.list.empty"));
         } else {
             for (Npc npc : plugin.npcs().all()) {
                 Location location = npc.getLocation();
-                sender.sendMessage(messages.raw("npc-list-entry",
+                sender.sendMessage(messages.raw("npc.list.line",
                         "%name%", npc.getName(),
                         "%world%", location.getWorld().getName(),
                         "%x%", String.valueOf(location.getBlockX()),
@@ -139,7 +144,201 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                         "%z%", String.valueOf(location.getBlockZ())));
             }
         }
-        sender.sendMessage(messages.raw("npc-list-footer", "%total%", String.valueOf(plugin.npcs().all().size())));
+        sender.sendMessage(messages.raw("npc.list.footer", "%total%", String.valueOf(plugin.npcs().all().size())));
+        return true;
+    }
+
+    private boolean info(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (args.length < 2) {
+            messages.send(sender, "general.usage");
+            return true;
+        }
+        Npc npc = plugin.npcs().get(args[1]);
+        if (npc == null) {
+            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            return true;
+        }
+        sender.sendMessage(messages.raw("npc.info.header", "%name%", npc.getName()));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "id", "%value%", String.valueOf(npc.getId())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "world", "%value%", npc.getLocation().getWorld().getName()));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "nameplate-visible", "%value%", String.valueOf(npc.isNameplateVisible())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "click-type", "%value%", npc.getClickType()));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "cooldown", "%value%", String.valueOf(npc.getCooldown())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "permission", "%value%", npc.getPermission()));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "cost", "%value%", String.valueOf(npc.getCost())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "look-close", "%value%", String.valueOf(npc.isLookCloseEnabled())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "random-talker", "%value%", String.valueOf(npc.isRandomTalker())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "hologram", "%value%", String.valueOf(npc.isHologramEnabled())));
+        sender.sendMessage(messages.raw("npc.info.line", "%key%", "commands", "%value%", String.valueOf(npc.getCommands().size())));
+        return true;
+    }
+
+    private boolean set(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (args.length < 4) {
+            messages.send(sender, "general.usage");
+            return true;
+        }
+        Npc npc = plugin.npcs().get(args[1]);
+        if (npc == null) {
+            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            return true;
+        }
+        String key = args[2].toLowerCase();
+        String value = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
+        switch (key) {
+            case "nameplate-visible":
+                npc.setNameplateVisible(Boolean.parseBoolean(value));
+                break;
+            case "click-type":
+                npc.setClickType(value);
+                break;
+            case "cooldown":
+                npc.setCooldown(Integer.parseInt(value));
+                break;
+            case "permission":
+                npc.setPermission(value);
+                break;
+            case "cost":
+                npc.setCost(Double.parseDouble(value));
+                break;
+            case "look-close":
+                npc.setLookCloseEnabled(Boolean.parseBoolean(value));
+                break;
+            case "look-close-range":
+                npc.setLookCloseRange(Double.parseDouble(value));
+                break;
+            case "realistic-looking":
+                npc.setLookCloseRealistic(Boolean.parseBoolean(value));
+                break;
+            case "talk-close":
+                npc.setTalkCloseEnabled(Boolean.parseBoolean(value));
+                break;
+            case "talk-close-range":
+                npc.setTalkCloseRange(Double.parseDouble(value));
+                break;
+            case "random-talker":
+                npc.setRandomTalker(Boolean.parseBoolean(value));
+                break;
+            case "random-talk-delay":
+                npc.setRandomTalkDelay(Integer.parseInt(value));
+                break;
+            case "hologram":
+                npc.setHologramEnabled(Boolean.parseBoolean(value));
+                break;
+            case "hologram-line-height":
+                npc.setHologramLineHeight(Double.parseDouble(value));
+                break;
+            default:
+                messages.send(sender, "general.unknown-subcommand");
+                return true;
+        }
+        plugin.npcs().save();
+        messages.send(sender, "npc.set.done", "%key%", key, "%value%", value);
+        return true;
+    }
+
+    private boolean command(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (args.length < 3) {
+            messages.send(sender, "general.usage");
+            return true;
+        }
+        String action = args[1].toLowerCase();
+        Npc npc = plugin.npcs().get(args[2]);
+        if (npc == null) {
+            messages.send(sender, "npc.not-found", "%name%", args[2]);
+            return true;
+        }
+        switch (action) {
+            case "add":
+                if (args.length < 6) {
+                    messages.send(sender, "general.usage");
+                    return true;
+                }
+                String type = args[3].toLowerCase();
+                if (!COMMAND_TYPES.contains(type)) {
+                    messages.send(sender, "npc.command.invalid-type");
+                    return true;
+                }
+                String click = args[4].toLowerCase();
+                if (!CLICK_TYPES.contains(click)) {
+                    click = "both";
+                }
+                String value = String.join(" ", Arrays.copyOfRange(args, 5, args.length));
+                npc.getCommands().add(new NpcCommandEntry(value, type, click, "", 0.0, 0));
+                plugin.npcs().save();
+                messages.send(sender, "npc.command.added", "%command%", value);
+                return true;
+            case "remove":
+                if (args.length < 4) {
+                    messages.send(sender, "general.usage");
+                    return true;
+                }
+                int index = Integer.parseInt(args[3]);
+                if (index < 0 || index >= npc.getCommands().size()) {
+                    messages.send(sender, "npc.command.invalid-index");
+                    return true;
+                }
+                npc.getCommands().remove(index);
+                plugin.npcs().save();
+                messages.send(sender, "npc.command.removed", "%index%", String.valueOf(index));
+                return true;
+            case "list":
+                sender.sendMessage(messages.raw("npc.command.list-header", "%name%", npc.getName()));
+                if (npc.getCommands().isEmpty()) {
+                    sender.sendMessage(messages.raw("npc.command.list-empty"));
+                } else {
+                    for (int i = 0; i < npc.getCommands().size(); i++) {
+                        NpcCommandEntry entry = npc.getCommands().get(i);
+                        sender.sendMessage(messages.raw("npc.command.list-line",
+                                "%index%", String.valueOf(i),
+                                "%type%", entry.getType(),
+                                "%click%", entry.getClick(),
+                                "%command%", entry.getCommand()));
+                    }
+                }
+                return true;
+            default:
+                messages.send(sender, "general.unknown-subcommand");
+                return true;
+        }
+    }
+
+    private boolean select(CommandSender sender) {
+        Messages messages = plugin.messages();
+        if (!(sender instanceof Player)) {
+            messages.send(sender, "general.player-only");
+            return true;
+        }
+        Player player = (Player) sender;
+        Material material = Material.matchMaterial(plugin.getConfig().getString("npc.selection.item", "stick"));
+        if (material == null) {
+            material = Material.STICK;
+        }
+        player.getInventory().addItem(new ItemStack(material));
+        messages.send(sender, "npc.selection-given");
+        return true;
+    }
+
+    private boolean importCitizens(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (args.length < 2) {
+            messages.send(sender, "general.usage");
+            return true;
+        }
+        String fileName = args[1];
+        File source = new File(plugin.getDataFolder(), fileName);
+        if (!source.exists()) {
+            source = new File(fileName);
+        }
+        int count = plugin.npcs().importCitizens(source);
+        if (count < 0) {
+            messages.send(sender, "npc.import.missing", "%file%", fileName);
+            return true;
+        }
+        messages.send(sender, "npc.import.done", "%count%", String.valueOf(count), "%file%", fileName);
         return true;
     }
 
@@ -150,18 +349,54 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return completions;
         }
         if (args.length == 1) {
-            for (String subcommand : SUBCOMMANDS) {
-                if (subcommand.startsWith(args[0].toLowerCase())) {
-                    completions.add(subcommand);
-                }
+            return filter(SUBCOMMANDS, args[0]);
+        }
+        String sub = args[0].toLowerCase();
+        if (args.length == 2) {
+            if (sub.equals("command")) {
+                return filter(COMMAND_ACTIONS, args[1]);
             }
-        } else if (args.length == 2 && !args[0].equalsIgnoreCase("create") && !args[0].equalsIgnoreCase("list")) {
-            for (Npc npc : plugin.npcs().all()) {
-                if (npc.getName().toLowerCase().startsWith(args[1].toLowerCase())) {
-                    completions.add(npc.getName());
-                }
+            if (sub.equals("remove") || sub.equals("info") || sub.equals("set")) {
+                return filter(npcNames(), args[1]);
+            }
+        }
+        if (sub.equals("set")) {
+            if (args.length == 3) {
+                return filter(SET_KEYS, args[2]);
+            }
+            if (args.length == 4 && (args[2].equalsIgnoreCase("click-type"))) {
+                return filter(CLICK_TYPES, args[3]);
+            }
+        }
+        if (sub.equals("command")) {
+            if (args.length == 3) {
+                return filter(npcNames(), args[2]);
+            }
+            if (args.length == 4 && args[1].equalsIgnoreCase("add")) {
+                return filter(COMMAND_TYPES, args[3]);
+            }
+            if (args.length == 5 && args[1].equalsIgnoreCase("add")) {
+                return filter(CLICK_TYPES, args[4]);
             }
         }
         return completions;
+    }
+
+    private List<String> npcNames() {
+        List<String> names = new ArrayList<>();
+        for (Npc npc : plugin.npcs().all()) {
+            names.add(npc.getName());
+        }
+        return names;
+    }
+
+    private static List<String> filter(List<String> options, String prefix) {
+        List<String> result = new ArrayList<>();
+        for (String option : options) {
+            if (option.toLowerCase().startsWith(prefix.toLowerCase())) {
+                result.add(option);
+            }
+        }
+        return result;
     }
 }

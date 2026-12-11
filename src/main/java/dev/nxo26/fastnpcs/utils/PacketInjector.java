@@ -63,12 +63,11 @@ public final class PacketInjector {
         public void channelRead(ChannelHandlerContext context, Object message) throws Exception {
             if (message instanceof PacketPlayInUseEntity && ENTITY_ID_FIELD != null) {
                 PacketPlayInUseEntity packet = (PacketPlayInUseEntity) message;
-                if (packet.a() != PacketPlayInUseEntity.EnumEntityUseAction.ATTACK) {
-                    int entityId = ENTITY_ID_FIELD.getInt(packet);
-                    if (plugin.npcs().getByEntityId(entityId) != null) {
-                        Bukkit.getScheduler().runTask(plugin, () -> plugin.npcs().handleInteract(player, entityId));
-                        return;
-                    }
+                int entityId = ENTITY_ID_FIELD.getInt(packet);
+                if (plugin.npcs().getByEntityId(entityId) != null) {
+                    boolean left = packet.a() == PacketPlayInUseEntity.EnumEntityUseAction.ATTACK;
+                    Bukkit.getScheduler().runTask(plugin, () -> plugin.npcs().handleInteract(player, entityId, left));
+                    return;
                 }
             }
             super.channelRead(context, message);

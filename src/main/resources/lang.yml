@@ -1,16 +1,42 @@
-prefix: "&8[&bFastNPCS&8] &r"
-no-permission: "&cyou don't have permission to do that."
-player-only: "&cthis command can only be used by a player."
-usage: "&eusage: &f/fastnpcs &7<create|remove|action|list|reload>"
-unknown-subcommand: "&cunknown subcommand. &7use &f/fastnpcs help&7."
-npc-exists: "&can npc named &f%name% &calready exists."
-npc-not-found: "&cno npc named &f%name% &cwas found."
-npc-created: "&acreated npc &f%name%&a."
-npc-removed: "&aremoved npc &f%name%&a."
-npc-list-header: "&8----&r &bFastNPCS &8----"
-npc-list-entry: "&f- &b%name% &7(%world%: %x%, %y%, %z%)"
-npc-list-empty: "&7no npcs created yet."
-npc-list-footer: "&7total: &f%total%"
-action-set: "&aset the action of &f%name% &ato &f%action%&a."
-skin-fetch-failed: "&ecould not fetch the skin for &f%name%&e, using the default one."
-reloaded: "&areloaded the configuration."
+prefix: '&8[&bFastNPCS&8] &r'
+general:
+  no-permission: '&cyou don''t have permission for this.'
+  player-only: '&cthis command can only be used by a player.'
+  unknown-subcommand: '&cunknown subcommand. &7use &f/fastnpcs help&7.'
+  usage: '&eusage: &f/fastnpcs &7<create|remove|list|info|set|command|select|import|reload>'
+npc:
+  created: '&acreated npc &f%name%&a.'
+  removed: '&aremoved npc &f%name%&a.'
+  exists: '&can npc named &f%name% &calready exists.'
+  not-found: '&cno npc named &f%name% &cwas found.'
+  skin-failed: '&ecould not fetch the skin for &f%name%&e, using the default one.'
+  cooldown: '&cyou cannot do this yet!'
+  no-money: '&cyou do not have enough money for this!'
+  executed: '&acommand executed.'
+  no-permission: '&cyou don''t have permission for this.'
+  limit-reached: '&cyou have reached the maximum number of npcs.'
+  selected: '&aselected npc &f%name%&a.'
+  selection-given: '&agiven the selection item. click an npc to select it.'
+  list:
+    header: '&8----&r &bFastNPCS &8----'
+    line: '&f- &b%name% &7(%world%: %x%, %y%, %z%)'
+    empty: '&7no npcs created yet.'
+    footer: '&7total: &f%total%'
+  info:
+    header: '&8----&r &bnpc &f%name% &8----'
+    line: '  &8- &2%key%&8: &b%value%'
+  set:
+    done: '&aset &f%key% &ato &f%value%&a.'
+  command:
+    added: '&aadded the command &f%command% &ato the npc.'
+    removed: '&aremoved command &f%index% &afrom the npc.'
+    list-header: '&8----&r &bcommands of &f%name% &8----'
+    list-line: '&f%index%&8. &b%type% &7(%click%) &f%command%'
+    list-empty: '&7this npc has no commands yet.'
+    invalid-index: '&cthat command index does not exist.'
+    invalid-type: '&cinvalid command type. &7use &fplayer&7, &fconsole &7or &fbungee&7.'
+  import:
+    done: '&aimported &f%count% &anpc(s) from &f%file%&a.'
+    missing: '&ccould not find the file &f%file%&c.'
+  reloaded: '&areloaded the configuration.'
+  skin-fetching: '&7fetching the skin for &f%name%&7, please wait...'
