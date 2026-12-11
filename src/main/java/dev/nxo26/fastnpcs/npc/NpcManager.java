@@ -119,28 +119,39 @@ public final class NpcManager {
         if (root == null) {
             return 0;
         }
+        boolean debug = plugin.getConfig().getBoolean("general.debug-mode", false);
         int imported = 0;
+        int skipped = 0;
         for (String key : root.getKeys(false)) {
             ConfigurationSection section = root.getConfigurationSection(key);
             if (section == null) {
                 continue;
             }
             String name = section.getString("name");
-            String worldName = section.getString("location.world");
+            if (name == null || get(name) != null) {
+                skipped++;
+                continue;
+            }
+            String base = section.isConfigurationSection("traits.location") ? "traits.location" : "location";
+            String worldName = section.getString(base + ".world");
             World world = worldName == null ? null : Bukkit.getWorld(worldName);
-            if (name == null || world == null || get(name) != null) {
+            if (world == null) {
+                skipped++;
+                if (debug) {
+                    plugin.getLogger().warning("import: skipping " + name + " (world '" + worldName + "' is not loaded)");
+                }
                 continue;
             }
             Location location = new Location(world,
-                    section.getDouble("location.x"),
-                    section.getDouble("location.y"),
-                    section.getDouble("location.z"),
-                    (float) section.getDouble("location.yaw"),
-                    (float) section.getDouble("location.pitch"));
+                    number(section, base + ".x", 0),
+                    number(section, base + ".y", 0),
+                    number(section, base + ".z", 0),
+                    (float) number(section, base + ".yaw", 0),
+                    (float) number(section, base + ".pitch", 0));
             Npc npc = new Npc(++lastCreatedId, name);
             applyDefaults(npc);
             npc.setLocation(location);
-            npc.setBodyYaw((float) section.getDouble("location.bodyYaw", location.getYaw()));
+            npc.setBodyYaw((float) number(section, base + ".bodyYaw", location.getYaw()));
             String value = section.getString("metadata.player-skin-textures");
             if (value != null) {
                 npc.setSkin(value, section.getString("metadata.player-skin-signature"));
@@ -160,7 +171,22 @@ public final class NpcManager {
             showAll(player);
         }
         save();
+        plugin.getLogger().info("imported " + imported + " npc(s), skipped " + skipped + " from " + source.getName());
         return imported;
+    }
+
+    private static double number(ConfigurationSection section, String path, double def) {
+        Object value = section.get(path);
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Double.parseDouble((String) value);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return def;
     }
 
     public boolean remove(String name) {
