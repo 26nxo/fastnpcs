@@ -205,15 +205,27 @@ public final class NpcManager {
     }
 
     public void showAll(Player viewer) {
+        showAll(viewer, tabRemoveDelay());
+    }
+
+    public void showAll(Player viewer, long removeDelay) {
         for (Npc npc : npcs.values()) {
-            show(viewer, npc);
+            show(viewer, npc, removeDelay);
         }
     }
 
     public void show(Player viewer, Npc npc) {
+        show(viewer, npc, tabRemoveDelay());
+    }
+
+    public void show(Player viewer, Npc npc, long removeDelay) {
         npc.spawn(viewer);
         if (plugin.getConfig().getBoolean("npc.player.remove-from-list", true)) {
-            Bukkit.getScheduler().runTaskLater(plugin, () -> npc.removeFromTab(viewer), tabRemoveDelay());
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (viewer.isOnline()) {
+                    npc.removeFromTab(viewer);
+                }
+            }, removeDelay);
         }
     }
 
