@@ -92,6 +92,10 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         Player player = (Player) sender;
         String name = args[1];
+        if (!name.matches("[A-Za-z0-9_]{1,16}")) {
+            messages.send(sender, "npc.invalid-name", "%name%", name);
+            return true;
+        }
         if (plugin.npcs().get(name) != null) {
             messages.send(sender, "npc.exists", "%name%", name);
             return true;
@@ -213,42 +217,74 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             case "click-type":
                 npc.setClickType(value);
                 break;
-            case "cooldown":
-                npc.setCooldown(Integer.parseInt(value));
+            case "cooldown": {
+                Integer parsed = parseInt(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setCooldown(parsed);
                 break;
+            }
             case "permission":
                 npc.setPermission(value);
                 break;
-            case "cost":
-                npc.setCost(Double.parseDouble(value));
+            case "cost": {
+                Double parsed = parseDouble(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setCost(parsed);
                 break;
+            }
             case "look-close":
                 npc.setLookCloseEnabled(Boolean.parseBoolean(value));
                 break;
-            case "look-close-range":
-                npc.setLookCloseRange(Double.parseDouble(value));
+            case "look-close-range": {
+                Double parsed = parseDouble(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setLookCloseRange(parsed);
                 break;
+            }
             case "realistic-looking":
                 npc.setLookCloseRealistic(Boolean.parseBoolean(value));
                 break;
             case "talk-close":
                 npc.setTalkCloseEnabled(Boolean.parseBoolean(value));
                 break;
-            case "talk-close-range":
-                npc.setTalkCloseRange(Double.parseDouble(value));
+            case "talk-close-range": {
+                Double parsed = parseDouble(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setTalkCloseRange(parsed);
                 break;
+            }
             case "random-talker":
                 npc.setRandomTalker(Boolean.parseBoolean(value));
                 break;
-            case "random-talk-delay":
-                npc.setRandomTalkDelay(Integer.parseInt(value));
+            case "random-talk-delay": {
+                Integer parsed = parseInt(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setRandomTalkDelay(parsed);
                 break;
+            }
             case "hologram":
                 npc.setHologramEnabled(Boolean.parseBoolean(value));
+                plugin.npcs().applyHologram(npc);
                 break;
-            case "hologram-line-height":
-                npc.setHologramLineHeight(Double.parseDouble(value));
+            case "hologram-line-height": {
+                Double parsed = parseDouble(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setHologramLineHeight(parsed);
+                plugin.npcs().applyHologram(npc);
                 break;
+            }
             default:
                 messages.send(sender, "general.unknown-subcommand");
                 return true;
@@ -295,7 +331,11 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                     messages.send(sender, "general.usage");
                     return true;
                 }
-                int index = Integer.parseInt(args[3]);
+                Integer parsedIndex = parseInt(sender, args[3]);
+                if (parsedIndex == null) {
+                    return true;
+                }
+                int index = parsedIndex;
                 if (index < 0 || index >= npc.getCommands().size()) {
                     messages.send(sender, "npc.command.invalid-index");
                     return true;
@@ -407,6 +447,24 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             names.add(npc.getName());
         }
         return names;
+    }
+
+    private Integer parseInt(CommandSender sender, String value) {
+        try {
+            return Integer.parseInt(value.trim());
+        } catch (NumberFormatException exception) {
+            plugin.messages().send(sender, "general.invalid-number");
+            return null;
+        }
+    }
+
+    private Double parseDouble(CommandSender sender, String value) {
+        try {
+            return Double.parseDouble(value.trim());
+        } catch (NumberFormatException exception) {
+            plugin.messages().send(sender, "general.invalid-number");
+            return null;
+        }
     }
 
     private static List<String> filter(List<String> options, String prefix) {

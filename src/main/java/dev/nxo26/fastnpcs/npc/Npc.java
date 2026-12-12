@@ -392,7 +392,14 @@ public final class Npc {
             return false;
         }
         Long last = clickCooldowns.get(uuid);
-        return last != null && System.currentTimeMillis() - last < cooldown * 1000L;
+        if (last == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() - last >= cooldown * 1000L) {
+            clickCooldowns.remove(uuid);
+            return false;
+        }
+        return true;
     }
 
     public long getCooldownRemaining(UUID uuid) {

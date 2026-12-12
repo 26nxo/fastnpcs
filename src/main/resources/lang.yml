@@ -4,10 +4,12 @@ general:
   player-only: '&cthis command can only be used by a player.'
   unknown-subcommand: '&cunknown subcommand. &7use &f/fastnpcs help&7.'
   usage: '&eusage: &f/fastnpcs &7<create|remove|list|info|set|command|select|import|reload>'
+  invalid-number: '&cthat value is not a valid number.'
 npc:
   created: '&acreated npc &f%name%&a.'
   removed: '&aremoved npc &f%name%&a.'
   exists: '&can npc named &f%name% &calready exists.'
+  invalid-name: '&cnames must be 1-16 letters, numbers or underscores.'
   not-found: '&cno npc named &f%name% &cwas found.'
   skin-failed: '&ecould not fetch the skin for &f%name%&e, using the default one.'
   cooldown: '&cslow down! &7wait &f%seconds%s &7before clicking again.'

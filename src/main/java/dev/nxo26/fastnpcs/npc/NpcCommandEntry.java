@@ -56,7 +56,14 @@ public final class NpcCommandEntry {
             return false;
         }
         Long last = cooldowns.get(uuid);
-        return last != null && System.currentTimeMillis() - last < cooldown * 1000L;
+        if (last == null) {
+            return false;
+        }
+        if (System.currentTimeMillis() - last >= cooldown * 1000L) {
+            cooldowns.remove(uuid);
+            return false;
+        }
+        return true;
     }
 
     public void setCooldown(UUID uuid) {

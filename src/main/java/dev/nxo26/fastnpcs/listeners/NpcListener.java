@@ -6,6 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -44,6 +45,15 @@ public final class NpcListener implements Listener {
         if (this.pending.remove(player.getUniqueId())) {
             plugin.npcs().showAll(player, JOIN_REMOVE_DELAY);
         }
+    }
+
+    @EventHandler
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        Player player = event.getPlayer();
+        if (this.pending.contains(player.getUniqueId())) {
+            return;
+        }
+        plugin.npcs().handleWorldChange(player);
     }
 
     @EventHandler

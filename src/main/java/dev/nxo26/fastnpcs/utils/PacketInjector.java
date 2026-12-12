@@ -24,7 +24,17 @@ public final class PacketInjector {
         if (channel == null || channel.pipeline().get(HANDLER) != null) {
             return;
         }
-        channel.pipeline().addAfter("decoder", HANDLER, new InteractHandler(plugin, player));
+        try {
+            InteractHandler handler = new InteractHandler(plugin, player);
+            if (channel.pipeline().get("decoder") != null) {
+                channel.pipeline().addAfter("decoder", HANDLER, handler);
+            } else {
+                channel.pipeline().addBefore("packet_handler", HANDLER, handler);
+            }
+        } catch (RuntimeException exception) {
+            plugin.getLogger().warning("could not inject the interact handler for " + player.getName()
+                    + ": " + exception.getMessage());
+        }
     }
 
     public static void eject(Player player) {

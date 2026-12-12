@@ -52,11 +52,16 @@ public final class NpcManager {
         }
         for (String key : root.getKeys(false)) {
             ConfigurationSection section = root.getConfigurationSection(key);
-            if (section != null) {
-                Npc npc = read(Integer.parseInt(key), section);
+            if (section == null) {
+                continue;
+            }
+            try {
+                Npc npc = read(Integer.parseInt(key.trim()), section);
                 if (npc != null) {
                     register(npc);
                 }
+            } catch (RuntimeException exception) {
+                plugin.getLogger().warning("skipping invalid npc '" + key + "': " + exception.getMessage());
             }
         }
     }
@@ -176,6 +181,19 @@ public final class NpcManager {
         return imported;
     }
 
+    private static double numberValue(Object value, double def) {
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Double.parseDouble(((String) value).trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return def;
+    }
+
     private static double number(ConfigurationSection section, String path, double def) {
         Object value = section.get(path);
         if (value instanceof Number) {
@@ -219,6 +237,9 @@ public final class NpcManager {
     }
 
     public void show(Player viewer, Npc npc, long removeDelay) {
+        if (npc.getLocation().getWorld() != viewer.getWorld()) {
+            return;
+        }
         npc.spawn(viewer);
         if (plugin.getConfig().getBoolean("npc.player.remove-from-list", true)) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
@@ -367,6 +388,23 @@ public final class NpcManager {
         });
     }
 
+    public void applyHologram(Npc npc) {
+        npc.removeHologram();
+        if (npc.isHologramEnabled()) {
+            npc.spawnHologram();
+        }
+    }
+
+    public void handleWorldChange(Player player) {
+        for (Npc npc : npcs.values()) {
+            npc.destroy(player);
+            if (npc.getLocation().getWorld() != player.getWorld()) {
+                npc.removeFromTab(player);
+            }
+        }
+        showAll(player);
+    }
+
     public void respawn(Npc npc) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             npc.destroy(player);
@@ -488,7 +526,7 @@ public final class NpcManager {
         yaml.set(path + ".name", npc.getName());
         yaml.set(path + ".uuid", npc.getUuid().toString());
         Location location = npc.getLocation();
-        yaml.set(path + ".location.world", location.getWorld().getName());
+        yaml.set(path + ".location.world", location.getWorld() == null ? "" : location.getWorld().getName());
         yaml.set(path + ".location.x", location.getX());
         yaml.set(path + ".location.y", location.getY());
         yaml.set(path + ".location.z", location.getZ());
@@ -575,8 +613,8 @@ public final class NpcManager {
                     String.valueOf(map.get("type")),
                     String.valueOf(map.get("click")),
                     map.get("permission") == null ? "" : String.valueOf(map.get("permission")),
-                    map.get("cost") == null ? 0.0 : Double.parseDouble(String.valueOf(map.get("cost"))),
-                    map.get("cooldown") == null ? 0 : Integer.parseInt(String.valueOf(map.get("cooldown")))));
+                    numberValue(map.get("cost"), 0.0),
+                    (int) numberValue(map.get("cooldown"), 0.0)));
         }
         npc.create();
         return npc;
