@@ -286,7 +286,8 @@ public final class NpcManager {
         UUID uuid = player.getUniqueId();
         if (npc.hasCooldown(uuid)) {
             if (plugin.getConfig().getBoolean("commands.cooldown-message", true)) {
-                plugin.messages().send(player, "npc.cooldown");
+                plugin.messages().send(player, "npc.cooldown",
+                        "%seconds%", String.valueOf(npc.getCooldownRemaining(uuid)));
             }
             return;
         }

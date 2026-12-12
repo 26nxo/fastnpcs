@@ -10,7 +10,7 @@ npc:
   exists: '&can npc named &f%name% &calready exists.'
   not-found: '&cno npc named &f%name% &cwas found.'
   skin-failed: '&ecould not fetch the skin for &f%name%&e, using the default one.'
-  cooldown: '&cyou cannot do this yet!'
+  cooldown: '&cslow down! &7wait &f%seconds%s &7before clicking again.'
   no-money: '&cyou do not have enough money for this!'
   executed: '&acommand executed.'
   no-permission: '&cyou don''t have permission for this.'

@@ -395,6 +395,18 @@ public final class Npc {
         return last != null && System.currentTimeMillis() - last < cooldown * 1000L;
     }
 
+    public long getCooldownRemaining(UUID uuid) {
+        if (cooldown <= 0) {
+            return 0L;
+        }
+        Long last = clickCooldowns.get(uuid);
+        if (last == null) {
+            return 0L;
+        }
+        long remaining = cooldown * 1000L - (System.currentTimeMillis() - last);
+        return remaining > 0L ? (remaining + 999L) / 1000L : 0L;
+    }
+
     public void applyCooldown(UUID uuid) {
         if (cooldown > 0) {
             clickCooldowns.put(uuid, System.currentTimeMillis());
