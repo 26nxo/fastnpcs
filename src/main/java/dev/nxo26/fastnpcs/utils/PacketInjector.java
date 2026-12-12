@@ -65,6 +65,9 @@ public final class PacketInjector {
                 PacketPlayInUseEntity packet = (PacketPlayInUseEntity) message;
                 int entityId = ENTITY_ID_FIELD.getInt(packet);
                 if (plugin.npcs().getByEntityId(entityId) != null) {
+                    if (packet.a() == PacketPlayInUseEntity.EnumEntityUseAction.INTERACT_AT) {
+                        return;
+                    }
                     boolean left = packet.a() == PacketPlayInUseEntity.EnumEntityUseAction.ATTACK;
                     Bukkit.getScheduler().runTask(plugin, () -> plugin.npcs().handleInteract(player, entityId, left));
                     return;
