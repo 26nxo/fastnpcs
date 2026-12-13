@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -30,6 +31,7 @@ public final class NpcManager {
     private final File file;
     private final Map<String, Npc> npcs = new LinkedHashMap<>();
     private final Map<Integer, Npc> byEntityId = new ConcurrentHashMap<>();
+    private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
     private int lastCreatedId;
     private int tickCounter;
 
@@ -222,6 +224,25 @@ public final class NpcManager {
         return true;
     }
 
+    public void markPending(Player player) {
+        pending.add(player.getUniqueId());
+    }
+
+    public boolean isPending(Player player) {
+        return pending.contains(player.getUniqueId());
+    }
+
+    public boolean completePending(Player player) {
+        return pending.remove(player.getUniqueId());
+    }
+
+    public void forget(Player player) {
+        pending.remove(player.getUniqueId());
+        for (Npc npc : npcs.values()) {
+            npc.forget(player);
+        }
+    }
+
     public void showAll(Player viewer) {
         showAll(viewer, tabRemoveDelay());
     }
@@ -237,7 +258,7 @@ public final class NpcManager {
     }
 
     public void show(Player viewer, Npc npc, long removeDelay) {
-        if (npc.getLocation().getWorld() != viewer.getWorld()) {
+        if (!inView(viewer, npc)) {
             return;
         }
         npc.spawn(viewer);
@@ -415,9 +436,41 @@ public final class NpcManager {
     public void tick() {
         tickCounter += TICK_INTERVAL;
         for (Npc npc : npcs.values()) {
+            tickVisibility(npc);
             tickLook(npc);
             tickTalk(npc);
         }
+    }
+
+    private void tickVisibility(Npc npc) {
+        World world = npc.getLocation().getWorld();
+        if (world == null) {
+            return;
+        }
+        for (Player player : world.getPlayers()) {
+            if (pending.contains(player.getUniqueId())) {
+                continue;
+            }
+            if (inView(player, npc)) {
+                if (!npc.isViewer(player)) {
+                    show(player, npc);
+                }
+            } else if (npc.isViewer(player)) {
+                npc.destroy(player);
+            }
+        }
+    }
+
+    private boolean inView(Player player, Npc npc) {
+        Location location = npc.getLocation();
+        if (location.getWorld() != player.getWorld()) {
+            return false;
+        }
+        int range = Math.max(2, Bukkit.getViewDistance()) - 1;
+        Location playerLocation = player.getLocation();
+        int dx = Math.abs((playerLocation.getBlockX() >> 4) - (location.getBlockX() >> 4));
+        int dz = Math.abs((playerLocation.getBlockZ() >> 4) - (location.getBlockZ() >> 4));
+        return dx <= range && dz <= range;
     }
 
     private void tickLook(Npc npc) {

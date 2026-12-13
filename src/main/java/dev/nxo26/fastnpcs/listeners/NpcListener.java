@@ -11,17 +11,12 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
-
 public final class NpcListener implements Listener {
 
     private static final long JOIN_FALLBACK_DELAY = 40L;
     private static final long JOIN_REMOVE_DELAY = 10L;
 
     private final FastNPCS plugin;
-    private final Set<UUID> pending = ConcurrentHashMap.newKeySet();
 
     public NpcListener(FastNPCS plugin) {
         this.plugin = plugin;
@@ -31,9 +26,9 @@ public final class NpcListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         Player player = event.getPlayer();
         PacketInjector.inject(player, plugin);
-        this.pending.add(player.getUniqueId());
+        plugin.npcs().markPending(player);
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
-            if (this.pending.remove(player.getUniqueId()) && player.isOnline()) {
+            if (plugin.npcs().completePending(player) && player.isOnline()) {
                 plugin.npcs().showAll(player, JOIN_REMOVE_DELAY);
             }
         }, JOIN_FALLBACK_DELAY);
@@ -42,7 +37,7 @@ public final class NpcListener implements Listener {
     @EventHandler
     public void onMove(PlayerMoveEvent event) {
         Player player = event.getPlayer();
-        if (this.pending.remove(player.getUniqueId())) {
+        if (plugin.npcs().completePending(player)) {
             plugin.npcs().showAll(player, JOIN_REMOVE_DELAY);
         }
     }
@@ -50,7 +45,7 @@ public final class NpcListener implements Listener {
     @EventHandler
     public void onWorldChange(PlayerChangedWorldEvent event) {
         Player player = event.getPlayer();
-        if (this.pending.contains(player.getUniqueId())) {
+        if (plugin.npcs().isPending(player)) {
             return;
         }
         plugin.npcs().handleWorldChange(player);
@@ -58,7 +53,7 @@ public final class NpcListener implements Listener {
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        this.pending.remove(event.getPlayer().getUniqueId());
+        plugin.npcs().forget(event.getPlayer());
         PacketInjector.eject(event.getPlayer());
     }
 }

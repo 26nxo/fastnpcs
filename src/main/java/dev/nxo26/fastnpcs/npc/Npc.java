@@ -32,7 +32,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class Npc {
 
@@ -65,6 +67,7 @@ public final class Npc {
     private final List<NpcCommandEntry> commands = new ArrayList<>();
 
     private final Map<UUID, Long> clickCooldowns = new HashMap<>();
+    private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
     private EntityPlayer handle;
     private ArmorStand hologram;
     private float lastYaw = Float.NaN;
@@ -88,7 +91,7 @@ public final class Npc {
     }
 
     public void spawn(Player viewer) {
-        if (handle == null) {
+        if (handle == null || !viewers.add(viewer.getUniqueId())) {
             return;
         }
         PlayerConnection connection = connection(viewer);
@@ -118,11 +121,20 @@ public final class Npc {
         if (handle == null) {
             return;
         }
+        viewers.remove(viewer.getUniqueId());
         PlayerConnection connection = connection(viewer);
         connection.sendPacket(new PacketPlayOutEntityDestroy(handle.getId()));
         if (!nameplateVisible) {
             connection.sendPacket(teamPacket(1));
         }
+    }
+
+    public boolean isViewer(Player viewer) {
+        return viewers.contains(viewer.getUniqueId());
+    }
+
+    public void forget(Player viewer) {
+        viewers.remove(viewer.getUniqueId());
     }
 
     public void updateRotation(float yaw, float pitch) {
