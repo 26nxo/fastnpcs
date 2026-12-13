@@ -326,14 +326,6 @@ public final class NpcManager {
         if (type != null && !type.equalsIgnoreCase("both") && !type.equalsIgnoreCase(click)) {
             return;
         }
-        UUID uuid = player.getUniqueId();
-        if (npc.hasCooldown(uuid)) {
-            if (plugin.getConfig().getBoolean("commands.cooldown-message", true)) {
-                plugin.messages().send(player, "npc.cooldown",
-                        "%seconds%", String.valueOf(npc.getCooldownRemaining(uuid)));
-            }
-            return;
-        }
         if (npc.getPermission() != null && !npc.getPermission().isEmpty() && !player.hasPermission(npc.getPermission())) {
             plugin.messages().send(player, "npc.no-permission");
             return;
@@ -344,7 +336,7 @@ public final class NpcManager {
         }
         boolean executed = false;
         for (NpcCommandEntry entry : npc.getCommands()) {
-            if (!entry.matches(click) || entry.hasCooldown(uuid)) {
+            if (!entry.matches(click)) {
                 continue;
             }
             if (entry.getPermission() != null && !entry.getPermission().isEmpty() && !player.hasPermission(entry.getPermission())) {
@@ -357,7 +349,6 @@ public final class NpcManager {
                 }
                 plugin.economy().withdraw(player, entry.getCost());
             }
-            entry.setCooldown(uuid);
             NpcCommandRunner.run(plugin, player, entry);
             executed = true;
         }
@@ -365,7 +356,6 @@ public final class NpcManager {
             plugin.economy().withdraw(player, npc.getCost());
         }
         if (executed) {
-            npc.applyCooldown(uuid);
             if (plugin.getConfig().getBoolean("commands.execute-command-message", false)) {
                 plugin.messages().send(player, "npc.executed");
             }
@@ -555,7 +545,6 @@ public final class NpcManager {
         }
         npc.setNameplateVisible(defaults.getBoolean("nameplate-visible", false));
         npc.setClickType(defaults.getString("click-type", "both"));
-        npc.setCooldown(defaults.getInt("cooldown", 20));
         npc.setPermission(defaults.getString("permission", ""));
         npc.setCost(defaults.getDouble("cost", 0.0));
         npc.setLookCloseEnabled(defaults.getBoolean("look-close.enabled", false));
@@ -603,7 +592,6 @@ public final class NpcManager {
         yaml.set(path + ".hologram.enabled", npc.isHologramEnabled());
         yaml.set(path + ".hologram.line-height", npc.getHologramLineHeight());
         yaml.set(path + ".click-type", npc.getClickType());
-        yaml.set(path + ".cooldown", npc.getCooldown());
         yaml.set(path + ".permission", npc.getPermission());
         yaml.set(path + ".cost", npc.getCost());
         for (int slot = 0; slot < 5; slot++) {
@@ -620,7 +608,6 @@ public final class NpcManager {
             map.put("click", entry.getClick());
             map.put("permission", entry.getPermission());
             map.put("cost", entry.getCost());
-            map.put("cooldown", entry.getCooldown());
             commands.add(map);
         }
         yaml.set(path + ".commands", commands);
@@ -663,7 +650,6 @@ public final class NpcManager {
         npc.setHologramEnabled(section.getBoolean("hologram.enabled", npc.isHologramEnabled()));
         npc.setHologramLineHeight(section.getDouble("hologram.line-height", npc.getHologramLineHeight()));
         npc.setClickType(section.getString("click-type", npc.getClickType()));
-        npc.setCooldown(section.getInt("cooldown", npc.getCooldown()));
         npc.setPermission(section.getString("permission", npc.getPermission()));
         npc.setCost(section.getDouble("cost", npc.getCost()));
         for (int slot = 0; slot < 5; slot++) {
@@ -676,8 +662,7 @@ public final class NpcManager {
                     String.valueOf(map.get("type")),
                     String.valueOf(map.get("click")),
                     map.get("permission") == null ? "" : String.valueOf(map.get("permission")),
-                    numberValue(map.get("cost"), 0.0),
-                    (int) numberValue(map.get("cooldown"), 0.0)));
+                    numberValue(map.get("cost"), 0.0)));
         }
         npc.create();
         return npc;

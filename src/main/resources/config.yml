@@ -7,7 +7,6 @@ npc:
   default:
     nameplate-visible: false
     click-type: both
-    cooldown: 20
     permission: ''
     cost: 0.0
     look-close:
@@ -50,13 +49,10 @@ npc:
     remove-from-list: true
 
 commands:
-  global-cooldown: 0
   execute-command-message: false
-  cooldown-message: true
   bungeecord: false
   error-messages:
     no-permission: "&cyou don't have permission to do that."
-    on-cooldown: "&cplease wait &f{0}s&c."
     not-enough-money: "&cyou need at least &f${0}&c."
 
 economy:

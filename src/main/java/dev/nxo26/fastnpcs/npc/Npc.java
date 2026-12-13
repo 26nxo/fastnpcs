@@ -34,9 +34,7 @@ import org.bukkit.inventory.ItemStack;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -66,12 +64,10 @@ public final class Npc {
     private boolean hologramEnabled;
     private double hologramLineHeight;
     private String clickType;
-    private int cooldown;
     private String permission;
     private double cost;
     private final List<NpcCommandEntry> commands = new ArrayList<>();
 
-    private final Map<UUID, Long> clickCooldowns = new HashMap<>();
     private final ItemStack[] equipment = new ItemStack[5];
     private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
     private EntityPlayer handle;
@@ -379,14 +375,6 @@ public final class Npc {
         this.clickType = clickType;
     }
 
-    public int getCooldown() {
-        return cooldown;
-    }
-
-    public void setCooldown(int cooldown) {
-        this.cooldown = cooldown;
-    }
-
     public String getPermission() {
         return permission;
     }
@@ -437,36 +425,4 @@ public final class Npc {
         this.talkTicks = talkTicks;
     }
 
-    public boolean hasCooldown(UUID uuid) {
-        if (cooldown <= 0) {
-            return false;
-        }
-        Long last = clickCooldowns.get(uuid);
-        if (last == null) {
-            return false;
-        }
-        if (System.currentTimeMillis() - last >= cooldown * 1000L) {
-            clickCooldowns.remove(uuid);
-            return false;
-        }
-        return true;
-    }
-
-    public long getCooldownRemaining(UUID uuid) {
-        if (cooldown <= 0) {
-            return 0L;
-        }
-        Long last = clickCooldowns.get(uuid);
-        if (last == null) {
-            return 0L;
-        }
-        long remaining = cooldown * 1000L - (System.currentTimeMillis() - last);
-        return remaining > 0L ? (remaining + 999L) / 1000L : 0L;
-    }
-
-    public void applyCooldown(UUID uuid) {
-        if (cooldown > 0) {
-            clickCooldowns.put(uuid, System.currentTimeMillis());
-        }
-    }
 }

@@ -26,7 +26,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private static final List<String> SUBCOMMANDS = Arrays.asList(
             "create", "remove", "list", "info", "set", "command", "equip", "select", "import", "reload");
     private static final List<String> SET_KEYS = Arrays.asList(
-            "skin", "nameplate-visible", "click-type", "cooldown", "permission", "cost",
+            "skin", "nameplate-visible", "click-type", "permission", "cost",
             "look-close", "look-close-range", "realistic-looking",
             "talk-close", "talk-close-range", "random-talker", "random-talk-delay",
             "hologram", "hologram-line-height");
@@ -213,7 +213,6 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "world", "%value%", npc.getLocation().getWorld().getName()));
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "nameplate-visible", "%value%", String.valueOf(npc.isNameplateVisible())));
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "click-type", "%value%", npc.getClickType()));
-        sender.sendMessage(messages.raw("npc.info.line", "%key%", "cooldown", "%value%", String.valueOf(npc.getCooldown())));
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "permission", "%value%", npc.getPermission()));
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "cost", "%value%", String.valueOf(npc.getCost())));
         sender.sendMessage(messages.raw("npc.info.line", "%key%", "look-close", "%value%", String.valueOf(npc.isLookCloseEnabled())));
@@ -270,14 +269,6 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 }
                 npc.setClickType(value.toLowerCase());
                 break;
-            case "cooldown": {
-                Integer parsed = parseInt(sender, value);
-                if (parsed == null) {
-                    return true;
-                }
-                npc.setCooldown(parsed);
-                break;
-            }
             case "permission":
                 npc.setPermission(value);
                 break;
@@ -391,7 +382,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         switch (action) {
             case "add":
-                if (args.length < 6) {
+                if (args.length < 5) {
                     usage(sender, "command-add");
                     return true;
                 }
@@ -400,15 +391,22 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                     messages.send(sender, "npc.command.invalid-type", "%value%", type);
                     return true;
                 }
-                String click = args[4].toLowerCase();
-                if (!CLICK_TYPES.contains(click)) {
-                    messages.send(sender, "npc.set.invalid-click-type", "%value%", click);
+                int commandStart = 4;
+                String click = "both";
+                if (args.length >= 6 && CLICK_TYPES.contains(args[4].toLowerCase())) {
+                    click = args[4].toLowerCase();
+                    commandStart = 5;
+                }
+                if (commandStart >= args.length) {
+                    usage(sender, "command-add");
                     return true;
                 }
-                String value = String.join(" ", Arrays.copyOfRange(args, 5, args.length));
-                npc.getCommands().add(new NpcCommandEntry(value, type, click, "", 0.0, 0));
+                String value = String.join(" ", Arrays.copyOfRange(args, commandStart, args.length));
+                npc.getCommands().add(new NpcCommandEntry(value, type, click, "", 0.0));
                 plugin.npcs().save();
-                messages.send(sender, "npc.command.added", "%command%", value);
+                messages.send(sender, "npc.command.added",
+                        "%index%", String.valueOf(npc.getCommands().size()),
+                        "%command%", value);
                 return true;
             case "remove":
                 if (args.length < 4) {
@@ -419,16 +417,16 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 if (parsedIndex == null) {
                     return true;
                 }
-                int index = parsedIndex;
+                int index = parsedIndex - 1;
                 if (index < 0 || index >= npc.getCommands().size()) {
                     messages.send(sender, "npc.command.invalid-index",
-                            "%index%", String.valueOf(index),
+                            "%index%", String.valueOf(parsedIndex),
                             "%total%", String.valueOf(npc.getCommands().size()));
                     return true;
                 }
                 npc.getCommands().remove(index);
                 plugin.npcs().save();
-                messages.send(sender, "npc.command.removed", "%index%", String.valueOf(index));
+                messages.send(sender, "npc.command.removed", "%index%", String.valueOf(parsedIndex));
                 return true;
             case "list":
                 sender.sendMessage(messages.raw("npc.command.list-header", "%name%", npc.getName()));
@@ -438,7 +436,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                     for (int i = 0; i < npc.getCommands().size(); i++) {
                         NpcCommandEntry entry = npc.getCommands().get(i);
                         sender.sendMessage(messages.raw("npc.command.list-line",
-                                "%index%", String.valueOf(i),
+                                "%index%", String.valueOf(i + 1),
                                 "%type%", entry.getType(),
                                 "%click%", entry.getClick(),
                                 "%command%", entry.getCommand()));
@@ -567,6 +565,16 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             }
             if (args.length == 5 && args[1].equalsIgnoreCase("add")) {
                 return filter(CLICK_TYPES, args[4]);
+            }
+            if (args.length == 4 && args[1].equalsIgnoreCase("remove")) {
+                Npc npc = plugin.npcs().get(args[2]);
+                if (npc != null) {
+                    List<String> indexes = new ArrayList<>();
+                    for (int i = 1; i <= npc.getCommands().size(); i++) {
+                        indexes.add(String.valueOf(i));
+                    }
+                    return filter(indexes, args[3]);
+                }
             }
         }
         return completions;
