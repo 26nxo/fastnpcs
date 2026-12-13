@@ -315,7 +315,7 @@ public final class NpcManager {
     private void select(Player player, Npc npc) {
         String message = plugin.getConfig().getString("npc.selection.message", "");
         message = message.replace("<npc>", npc.getName()).replace("<id>", String.valueOf(npc.getId()));
-        player.sendMessage(dev.nxo26.fastnpcs.utils.Messages.color(plugin.messages().raw("prefix") + message));
+        player.sendMessage(dev.nxo26.fastnpcs.utils.Messages.color(message));
     }
 
     private void handleClick(Player player, Npc npc, String click) {

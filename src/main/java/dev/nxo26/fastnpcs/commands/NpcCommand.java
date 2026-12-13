@@ -30,11 +30,15 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             "look-close", "look-close-range", "realistic-looking",
             "talk-close", "talk-close-range", "random-talker", "random-talk-delay",
             "hologram", "hologram-line-height");
+    private static final List<String> BOOLEAN_SET_KEYS = Arrays.asList(
+            "nameplate-visible", "look-close", "realistic-looking", "talk-close", "random-talker", "hologram");
     private static final List<String> COMMAND_ACTIONS = Arrays.asList("add", "remove", "list");
     private static final List<String> COMMAND_TYPES = Arrays.asList("player", "console", "bungee");
     private static final List<String> CLICK_TYPES = Arrays.asList("left", "right", "both");
+    private static final List<String> BOOLEAN_VALUES = Arrays.asList("true", "false");
 
     private final FastNPCS plugin;
+    private String label = "fastnpcs";
 
     public NpcCommand(FastNPCS plugin) {
         this.plugin = plugin;
@@ -43,12 +47,24 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         Messages messages = plugin.messages();
+        this.label = label;
         if (!sender.hasPermission("fastnpcs.admin")) {
             messages.send(sender, "general.no-permission");
             return true;
         }
-        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
-            messages.send(sender, "general.usage");
+        if (args.length == 0) {
+            help(sender);
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("help")) {
+            if (args.length >= 2 && SUBCOMMANDS.contains(args[1].toLowerCase())) {
+                messages.send(sender, "general.help.header");
+                messages.send(sender, "general.help.line",
+                        "%usage%", syntax(args[1].toLowerCase()),
+                        "%description%", messages.raw("general.description." + args[1].toLowerCase()));
+            } else {
+                help(sender);
+            }
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -77,9 +93,29 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 messages.send(sender, "npc.reloaded");
                 return true;
             default:
-                messages.send(sender, "general.unknown-subcommand");
+                messages.send(sender, "general.unknown-subcommand",
+                        "%sub%", args[0], "%label%", label);
                 return true;
         }
+    }
+
+    private void help(CommandSender sender) {
+        Messages messages = plugin.messages();
+        sender.sendMessage(messages.raw("general.help.header"));
+        for (String sub : SUBCOMMANDS) {
+            sender.sendMessage(messages.raw("general.help.line",
+                    "%usage%", syntax(sub),
+                    "%description%", messages.raw("general.description." + sub)));
+        }
+        sender.sendMessage(messages.raw("general.help.footer", "%label%", label));
+    }
+
+    private void usage(CommandSender sender, String sub) {
+        plugin.messages().send(sender, "general.usage", "%usage%", syntax(sub));
+    }
+
+    private String syntax(String sub) {
+        return plugin.messages().raw("general.syntax." + sub, "%label%", label);
     }
 
     private boolean create(CommandSender sender, String[] args) {
@@ -89,7 +125,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length < 2) {
-            messages.send(sender, "general.usage");
+            usage(sender, "create");
             return true;
         }
         Player player = (Player) sender;
@@ -124,7 +160,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean remove(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 2) {
-            messages.send(sender, "general.usage");
+            usage(sender, "remove");
             return true;
         }
         if (!plugin.npcs().remove(args[1])) {
@@ -158,7 +194,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean info(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 2) {
-            messages.send(sender, "general.usage");
+            usage(sender, "info");
             return true;
         }
         Npc npc = plugin.npcs().get(args[1]);
@@ -184,7 +220,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean set(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 4) {
-            messages.send(sender, "general.usage");
+            usage(sender, "set");
             return true;
         }
         Npc npc = plugin.npcs().get(args[1]);
@@ -213,11 +249,20 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         switch (key) {
-            case "nameplate-visible":
-                npc.setNameplateVisible(Boolean.parseBoolean(value));
+            case "nameplate-visible": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setNameplateVisible(parsed);
                 break;
+            }
             case "click-type":
-                npc.setClickType(value);
+                if (!CLICK_TYPES.contains(value.toLowerCase())) {
+                    messages.send(sender, "npc.set.invalid-click-type", "%value%", value);
+                    return true;
+                }
+                npc.setClickType(value.toLowerCase());
                 break;
             case "cooldown": {
                 Integer parsed = parseInt(sender, value);
@@ -238,9 +283,14 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 npc.setCost(parsed);
                 break;
             }
-            case "look-close":
-                npc.setLookCloseEnabled(Boolean.parseBoolean(value));
+            case "look-close": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setLookCloseEnabled(parsed);
                 break;
+            }
             case "look-close-range": {
                 Double parsed = parseDouble(sender, value);
                 if (parsed == null) {
@@ -249,12 +299,22 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 npc.setLookCloseRange(parsed);
                 break;
             }
-            case "realistic-looking":
-                npc.setLookCloseRealistic(Boolean.parseBoolean(value));
+            case "realistic-looking": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setLookCloseRealistic(parsed);
                 break;
-            case "talk-close":
-                npc.setTalkCloseEnabled(Boolean.parseBoolean(value));
+            }
+            case "talk-close": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setTalkCloseEnabled(parsed);
                 break;
+            }
             case "talk-close-range": {
                 Double parsed = parseDouble(sender, value);
                 if (parsed == null) {
@@ -263,9 +323,14 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 npc.setTalkCloseRange(parsed);
                 break;
             }
-            case "random-talker":
-                npc.setRandomTalker(Boolean.parseBoolean(value));
+            case "random-talker": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setRandomTalker(parsed);
                 break;
+            }
             case "random-talk-delay": {
                 Integer parsed = parseInt(sender, value);
                 if (parsed == null) {
@@ -274,10 +339,15 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 npc.setRandomTalkDelay(parsed);
                 break;
             }
-            case "hologram":
-                npc.setHologramEnabled(Boolean.parseBoolean(value));
+            case "hologram": {
+                Boolean parsed = parseBoolean(sender, value);
+                if (parsed == null) {
+                    return true;
+                }
+                npc.setHologramEnabled(parsed);
                 plugin.npcs().applyHologram(npc);
                 break;
+            }
             case "hologram-line-height": {
                 Double parsed = parseDouble(sender, value);
                 if (parsed == null) {
@@ -288,7 +358,8 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             default:
-                messages.send(sender, "general.unknown-subcommand");
+                messages.send(sender, "npc.set.invalid-key",
+                        "%key%", key, "%keys%", String.join(", ", SET_KEYS));
                 return true;
         }
         plugin.npcs().save();
@@ -299,7 +370,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean command(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 3) {
-            messages.send(sender, "general.usage");
+            usage(sender, "command");
             return true;
         }
         String action = args[1].toLowerCase();
@@ -311,12 +382,12 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         switch (action) {
             case "add":
                 if (args.length < 6) {
-                    messages.send(sender, "general.usage");
+                    usage(sender, "command");
                     return true;
                 }
                 String type = args[3].toLowerCase();
                 if (!COMMAND_TYPES.contains(type)) {
-                    messages.send(sender, "npc.command.invalid-type");
+                    messages.send(sender, "npc.command.invalid-type", "%value%", type);
                     return true;
                 }
                 String click = args[4].toLowerCase();
@@ -330,7 +401,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 return true;
             case "remove":
                 if (args.length < 4) {
-                    messages.send(sender, "general.usage");
+                    usage(sender, "command");
                     return true;
                 }
                 Integer parsedIndex = parseInt(sender, args[3]);
@@ -362,7 +433,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 }
                 return true;
             default:
-                messages.send(sender, "general.unknown-subcommand");
+                messages.send(sender, "npc.command.invalid-action", "%action%", action);
                 return true;
         }
     }
@@ -374,7 +445,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args.length < 2) {
-            messages.send(sender, "general.usage");
+            usage(sender, "equip");
             return true;
         }
         Npc npc = plugin.npcs().get(args[1]);
@@ -420,7 +491,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     private boolean importCitizens(CommandSender sender, String[] args) {
         Messages messages = plugin.messages();
         if (args.length < 2) {
-            messages.send(sender, "general.usage");
+            usage(sender, "import");
             return true;
         }
         String fileName = args[1];
@@ -444,10 +515,15 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return completions;
         }
         if (args.length == 1) {
-            return filter(SUBCOMMANDS, args[0]);
+            List<String> options = new ArrayList<>(SUBCOMMANDS);
+            options.add("help");
+            return filter(options, args[0]);
         }
         String sub = args[0].toLowerCase();
         if (args.length == 2) {
+            if (sub.equals("help")) {
+                return filter(SUBCOMMANDS, args[1]);
+            }
             if (sub.equals("command")) {
                 return filter(COMMAND_ACTIONS, args[1]);
             }
@@ -462,8 +538,11 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             if (args.length == 3) {
                 return filter(SET_KEYS, args[2]);
             }
-            if (args.length == 4 && (args[2].equalsIgnoreCase("click-type"))) {
+            if (args.length == 4 && args[2].equalsIgnoreCase("click-type")) {
                 return filter(CLICK_TYPES, args[3]);
+            }
+            if (args.length == 4 && BOOLEAN_SET_KEYS.contains(args[2].toLowerCase())) {
+                return filter(BOOLEAN_VALUES, args[3]);
             }
         }
         if (sub.equals("command")) {
@@ -495,6 +574,17 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             plugin.messages().send(sender, "general.invalid-number");
             return null;
         }
+    }
+
+    private Boolean parseBoolean(CommandSender sender, String value) {
+        if (value.equalsIgnoreCase("true")) {
+            return true;
+        }
+        if (value.equalsIgnoreCase("false")) {
+            return false;
+        }
+        plugin.messages().send(sender, "general.invalid-boolean");
+        return null;
     }
 
     private Double parseDouble(CommandSender sender, String value) {

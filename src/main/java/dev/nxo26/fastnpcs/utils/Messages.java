@@ -12,7 +12,6 @@ public final class Messages {
 
     private final JavaPlugin plugin;
     private FileConfiguration config;
-    private String prefix;
 
     public Messages(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -25,7 +24,6 @@ public final class Messages {
             plugin.saveResource("lang.yml", false);
         }
         this.config = YamlConfiguration.loadConfiguration(file);
-        this.prefix = color(config.getString("prefix", ""));
     }
 
     public void reload() {
@@ -37,7 +35,7 @@ public final class Messages {
         if (raw == null) {
             return color("&cmissing lang key: " + key);
         }
-        return prefix + apply(color(raw), replacements);
+        return apply(color(raw), replacements);
     }
 
     public String raw(String key, String... replacements) {
