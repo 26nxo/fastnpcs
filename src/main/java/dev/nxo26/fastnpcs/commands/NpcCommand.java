@@ -57,14 +57,19 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (args[0].equalsIgnoreCase("help")) {
-            if (args.length >= 2 && SUBCOMMANDS.contains(args[1].toLowerCase())) {
+            if (args.length >= 2) {
+                String sub = args[1].toLowerCase();
+                if (!SUBCOMMANDS.contains(sub)) {
+                    messages.send(sender, "general.unknown-subcommand", "%sub%", args[1], "%label%", label);
+                    return true;
+                }
                 messages.send(sender, "general.help.header");
                 messages.send(sender, "general.help.line",
-                        "%usage%", syntax(args[1].toLowerCase()),
-                        "%description%", messages.raw("general.description." + args[1].toLowerCase()));
-            } else {
-                help(sender);
+                        "%usage%", syntax(sub),
+                        "%description%", messages.raw("general.description." + sub));
+                return true;
             }
+            help(sender);
             return true;
         }
         switch (args[0].toLowerCase()) {
@@ -111,6 +116,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
     }
 
     private void usage(CommandSender sender, String sub) {
+        plugin.messages().send(sender, "general.missing-arguments");
         plugin.messages().send(sender, "general.usage", "%usage%", syntax(sub));
     }
 
@@ -164,7 +170,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         if (!plugin.npcs().remove(args[1])) {
-            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            messages.send(sender, "npc.not-found", "%name%", args[1], "%label%", label);
             return true;
         }
         messages.send(sender, "npc.removed", "%name%", args[1]);
@@ -175,7 +181,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         Messages messages = plugin.messages();
         sender.sendMessage(messages.raw("npc.list.header"));
         if (plugin.npcs().all().isEmpty()) {
-            sender.sendMessage(messages.raw("npc.list.empty"));
+            sender.sendMessage(messages.raw("npc.list.empty", "%label%", label));
         } else {
             for (Npc npc : plugin.npcs().all()) {
                 Location location = npc.getLocation();
@@ -199,7 +205,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         Npc npc = plugin.npcs().get(args[1]);
         if (npc == null) {
-            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            messages.send(sender, "npc.not-found", "%name%", args[1], "%label%", label);
             return true;
         }
         sender.sendMessage(messages.raw("npc.info.header", "%name%", npc.getName()));
@@ -225,7 +231,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         Npc npc = plugin.npcs().get(args[1]);
         if (npc == null) {
-            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            messages.send(sender, "npc.not-found", "%name%", args[1], "%label%", label);
             return true;
         }
         String key = args[2].toLowerCase();
@@ -250,7 +256,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         switch (key) {
             case "nameplate-visible": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -284,7 +290,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             case "look-close": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -300,7 +306,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             case "realistic-looking": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -308,7 +314,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             case "talk-close": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -324,7 +330,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             case "random-talker": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -340,7 +346,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 break;
             }
             case "hologram": {
-                Boolean parsed = parseBoolean(sender, value);
+                Boolean parsed = parseBoolean(sender, key, value);
                 if (parsed == null) {
                     return true;
                 }
@@ -374,15 +380,19 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         String action = args[1].toLowerCase();
+        if (!COMMAND_ACTIONS.contains(action)) {
+            messages.send(sender, "npc.command.invalid-action", "%action%", action);
+            return true;
+        }
         Npc npc = plugin.npcs().get(args[2]);
         if (npc == null) {
-            messages.send(sender, "npc.not-found", "%name%", args[2]);
+            messages.send(sender, "npc.not-found", "%name%", args[2], "%label%", label);
             return true;
         }
         switch (action) {
             case "add":
                 if (args.length < 6) {
-                    usage(sender, "command");
+                    usage(sender, "command-add");
                     return true;
                 }
                 String type = args[3].toLowerCase();
@@ -392,7 +402,8 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 }
                 String click = args[4].toLowerCase();
                 if (!CLICK_TYPES.contains(click)) {
-                    click = "both";
+                    messages.send(sender, "npc.set.invalid-click-type", "%value%", click);
+                    return true;
                 }
                 String value = String.join(" ", Arrays.copyOfRange(args, 5, args.length));
                 npc.getCommands().add(new NpcCommandEntry(value, type, click, "", 0.0, 0));
@@ -401,7 +412,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 return true;
             case "remove":
                 if (args.length < 4) {
-                    usage(sender, "command");
+                    usage(sender, "command-remove");
                     return true;
                 }
                 Integer parsedIndex = parseInt(sender, args[3]);
@@ -410,7 +421,9 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 }
                 int index = parsedIndex;
                 if (index < 0 || index >= npc.getCommands().size()) {
-                    messages.send(sender, "npc.command.invalid-index");
+                    messages.send(sender, "npc.command.invalid-index",
+                            "%index%", String.valueOf(index),
+                            "%total%", String.valueOf(npc.getCommands().size()));
                     return true;
                 }
                 npc.getCommands().remove(index);
@@ -420,7 +433,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             case "list":
                 sender.sendMessage(messages.raw("npc.command.list-header", "%name%", npc.getName()));
                 if (npc.getCommands().isEmpty()) {
-                    sender.sendMessage(messages.raw("npc.command.list-empty"));
+                    sender.sendMessage(messages.raw("npc.command.list-empty", "%label%", label));
                 } else {
                     for (int i = 0; i < npc.getCommands().size(); i++) {
                         NpcCommandEntry entry = npc.getCommands().get(i);
@@ -450,7 +463,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
         Npc npc = plugin.npcs().get(args[1]);
         if (npc == null) {
-            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            messages.send(sender, "npc.not-found", "%name%", args[1], "%label%", label);
             return true;
         }
         if (args.length < 3 || !args[2].equalsIgnoreCase("clear")) {
@@ -571,19 +584,19 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         try {
             return Integer.parseInt(value.trim());
         } catch (NumberFormatException exception) {
-            plugin.messages().send(sender, "general.invalid-number");
+            plugin.messages().send(sender, "general.invalid-number", "%value%", value);
             return null;
         }
     }
 
-    private Boolean parseBoolean(CommandSender sender, String value) {
+    private Boolean parseBoolean(CommandSender sender, String key, String value) {
         if (value.equalsIgnoreCase("true")) {
             return true;
         }
         if (value.equalsIgnoreCase("false")) {
             return false;
         }
-        plugin.messages().send(sender, "general.invalid-boolean");
+        plugin.messages().send(sender, "general.invalid-boolean", "%key%", key);
         return null;
     }
 
@@ -591,7 +604,7 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         try {
             return Double.parseDouble(value.trim());
         } catch (NumberFormatException exception) {
-            plugin.messages().send(sender, "general.invalid-number");
+            plugin.messages().send(sender, "general.invalid-number", "%value%", value);
             return null;
         }
     }
