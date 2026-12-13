@@ -3,7 +3,7 @@ general:
   no-permission: '&cyou don''t have permission for this.'
   player-only: '&cthis command can only be used by a player.'
   unknown-subcommand: '&cunknown subcommand. &7use &f/fastnpcs help&7.'
-  usage: '&eusage: &f/fastnpcs &7<create|remove|list|info|set|command|select|import|reload>'
+  usage: '&eusage: &f/fastnpcs &7<create|remove|list|info|set|command|equip|select|import|reload>'
   invalid-number: '&cthat value is not a valid number.'
 npc:
   created: '&acreated npc &f%name%&a.'
@@ -42,3 +42,5 @@ npc:
     missing: '&ccould not find the file &f%file%&c.'
   reloaded: '&areloaded the configuration.'
   skin-fetching: '&7fetching the skin for &f%name%&7, please wait...'
+  equipped: '&aequipped npc &f%name% &awith your equipment.'
+  equipment-cleared: '&acleared the equipment of npc &f%name%&a.'

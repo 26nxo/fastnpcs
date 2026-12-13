@@ -24,7 +24,7 @@ import java.util.List;
 public final class NpcCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBCOMMANDS = Arrays.asList(
-            "create", "remove", "list", "info", "set", "command", "select", "import", "reload");
+            "create", "remove", "list", "info", "set", "command", "equip", "select", "import", "reload");
     private static final List<String> SET_KEYS = Arrays.asList(
             "skin", "nameplate-visible", "click-type", "cooldown", "permission", "cost",
             "look-close", "look-close-range", "realistic-looking",
@@ -64,6 +64,8 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
                 return set(sender, args);
             case "command":
                 return command(sender, args);
+            case "equip":
+                return equip(sender, args);
             case "select":
                 return select(sender);
             case "import":
@@ -365,6 +367,40 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    private boolean equip(CommandSender sender, String[] args) {
+        Messages messages = plugin.messages();
+        if (!(sender instanceof Player)) {
+            messages.send(sender, "general.player-only");
+            return true;
+        }
+        if (args.length < 2) {
+            messages.send(sender, "general.usage");
+            return true;
+        }
+        Npc npc = plugin.npcs().get(args[1]);
+        if (npc == null) {
+            messages.send(sender, "npc.not-found", "%name%", args[1]);
+            return true;
+        }
+        if (args.length < 3 || !args[2].equalsIgnoreCase("clear")) {
+            ItemStack[] armor = ((Player) sender).getInventory().getArmorContents();
+            npc.setEquipment(0, ((Player) sender).getItemInHand());
+            npc.setEquipment(1, armor[0]);
+            npc.setEquipment(2, armor[1]);
+            npc.setEquipment(3, armor[2]);
+            npc.setEquipment(4, armor[3]);
+            plugin.npcs().save();
+            plugin.npcs().respawn(npc);
+            messages.send(sender, "npc.equipped", "%name%", npc.getName());
+            return true;
+        }
+        npc.clearEquipment();
+        plugin.npcs().save();
+        plugin.npcs().respawn(npc);
+        messages.send(sender, "npc.equipment-cleared", "%name%", npc.getName());
+        return true;
+    }
+
     private boolean select(CommandSender sender) {
         Messages messages = plugin.messages();
         if (!(sender instanceof Player)) {
@@ -415,9 +451,12 @@ public final class NpcCommand implements CommandExecutor, TabCompleter {
             if (sub.equals("command")) {
                 return filter(COMMAND_ACTIONS, args[1]);
             }
-            if (sub.equals("remove") || sub.equals("info") || sub.equals("set")) {
+            if (sub.equals("remove") || sub.equals("info") || sub.equals("set") || sub.equals("equip")) {
                 return filter(npcNames(), args[1]);
             }
+        }
+        if (sub.equals("equip") && args.length == 3) {
+            return filter(Arrays.asList("clear"), args[2]);
         }
         if (sub.equals("set")) {
             if (args.length == 3) {

@@ -10,6 +10,7 @@ import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.io.File;
 import java.io.IOException;
@@ -605,6 +606,12 @@ public final class NpcManager {
         yaml.set(path + ".cooldown", npc.getCooldown());
         yaml.set(path + ".permission", npc.getPermission());
         yaml.set(path + ".cost", npc.getCost());
+        for (int slot = 0; slot < 5; slot++) {
+            ItemStack item = npc.getEquipment(slot);
+            if (item != null) {
+                yaml.set(path + ".equipment." + slot, item);
+            }
+        }
         List<Map<String, Object>> commands = new ArrayList<>();
         for (NpcCommandEntry entry : npc.getCommands()) {
             Map<String, Object> map = new LinkedHashMap<>();
@@ -659,6 +666,9 @@ public final class NpcManager {
         npc.setCooldown(section.getInt("cooldown", npc.getCooldown()));
         npc.setPermission(section.getString("permission", npc.getPermission()));
         npc.setCost(section.getDouble("cost", npc.getCost()));
+        for (int slot = 0; slot < 5; slot++) {
+            npc.setEquipment(slot, section.getItemStack("equipment." + slot));
+        }
         List<Map<?, ?>> commands = section.getMapList("commands");
         for (Map<?, ?> map : commands) {
             npc.getCommands().add(new NpcCommandEntry(

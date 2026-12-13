@@ -10,6 +10,7 @@ import net.minecraft.server.v1_8_R3.MinecraftServer;
 import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntity;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityDestroy;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityEquipment;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityHeadRotation;
 import net.minecraft.server.v1_8_R3.PacketPlayOutEntityMetadata;
 import net.minecraft.server.v1_8_R3.PacketPlayOutNamedEntitySpawn;
@@ -22,13 +23,17 @@ import net.minecraft.server.v1_8_R3.ScoreboardTeam;
 import net.minecraft.server.v1_8_R3.ScoreboardTeamBase;
 import net.minecraft.server.v1_8_R3.WorldServer;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.craftbukkit.v1_8_R3.CraftWorld;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
+import org.bukkit.craftbukkit.v1_8_R3.inventory.CraftItemStack;
 import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,6 +72,7 @@ public final class Npc {
     private final List<NpcCommandEntry> commands = new ArrayList<>();
 
     private final Map<UUID, Long> clickCooldowns = new HashMap<>();
+    private final ItemStack[] equipment = new ItemStack[5];
     private final Set<UUID> viewers = ConcurrentHashMap.newKeySet();
     private EntityPlayer handle;
     private ArmorStand hologram;
@@ -98,6 +104,7 @@ public final class Npc {
         connection.sendPacket(new PacketPlayOutPlayerInfo(PacketPlayOutPlayerInfo.EnumPlayerInfoAction.ADD_PLAYER, handle));
         connection.sendPacket(new PacketPlayOutNamedEntitySpawn(handle));
         connection.sendPacket(skinLayersPacket());
+        sendEquipment(connection);
         connection.sendPacket(new PacketPlayOutEntityHeadRotation(handle, angle(bodyYaw)));
         if (!nameplateVisible) {
             connection.sendPacket(teamPacket(0));
@@ -108,6 +115,15 @@ public final class Npc {
         DataWatcher watcher = new DataWatcher(null);
         watcher.a(10, (byte) 0x7F);
         return new PacketPlayOutEntityMetadata(handle.getId(), watcher, true);
+    }
+
+    private void sendEquipment(PlayerConnection connection) {
+        for (int slot = 0; slot < equipment.length; slot++) {
+            ItemStack item = equipment[slot];
+            if (item != null) {
+                connection.sendPacket(new PacketPlayOutEntityEquipment(handle.getId(), slot, CraftItemStack.asNMSCopy(item)));
+            }
+        }
     }
 
     public void removeFromTab(Player viewer) {
@@ -389,6 +405,28 @@ public final class Npc {
 
     public List<NpcCommandEntry> getCommands() {
         return commands;
+    }
+
+    public void setEquipment(int slot, ItemStack item) {
+        if (slot < 0 || slot >= equipment.length) {
+            return;
+        }
+        if (item == null || item.getType() == Material.AIR) {
+            this.equipment[slot] = null;
+        } else {
+            this.equipment[slot] = item.clone();
+        }
+    }
+
+    public ItemStack getEquipment(int slot) {
+        if (slot < 0 || slot >= equipment.length || equipment[slot] == null) {
+            return null;
+        }
+        return equipment[slot].clone();
+    }
+
+    public void clearEquipment() {
+        Arrays.fill(equipment, null);
     }
 
     public int getTalkTicks() {
