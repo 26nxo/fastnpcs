@@ -417,6 +417,13 @@ public final class NpcManager {
         showAll(player);
     }
 
+    public void handleRespawn(Player player) {
+        for (Npc npc : npcs.values()) {
+            npc.destroy(player);
+        }
+        showAll(player);
+    }
+
     public void respawn(Npc npc) {
         for (Player player : Bukkit.getOnlinePlayers()) {
             npc.destroy(player);
