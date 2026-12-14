@@ -421,7 +421,14 @@ public final class NpcManager {
         for (Npc npc : npcs.values()) {
             npc.destroy(player);
         }
-        showAll(player);
+
+        markPending(player);
+
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (player.isOnline() && completePending(player)) {
+                showAll(player, 10L);
+            }
+        }, 40L);
     }
 
     public void respawn(Npc npc) {
